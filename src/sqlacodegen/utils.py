@@ -39,24 +39,29 @@ def get_compiled_expression(statement: ClauseElement, bind: Engine | Connection)
     return str(statement.compile(bind, compile_kwargs={"literal_binds": True}))
 
 
-def get_common_fk_constraints(
-    table1: Table, table2: Table
-) -> set[ForeignKeyConstraint]:
+def get_common_fk_constraints(table1: Table, table2: Table) ->set[
+    ForeignKeyConstraint]:
     """
     Return a set of foreign key constraints the two tables have against each other.
 
     """
-    c1 = {
-        c
-        for c in table1.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table2
-    }
-    c2 = {
-        c
-        for c in table2.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table1
-    }
-    return c1.union(c2)
+    common_constraints = set()
+    
+    # Check constraints in table1 that reference table2
+    for constraint in table1.constraints:
+        if isinstance(constraint, ForeignKeyConstraint):
+            referred_table = constraint.referred_table
+            if referred_table == table2.name or referred_table == qualified_table_name(table2):
+                common_constraints.add(constraint)
+    
+    # Check constraints in table2 that reference table1
+    for constraint in table2.constraints:
+        if isinstance(constraint, ForeignKeyConstraint):
+            referred_table = constraint.referred_table
+            if referred_table == table1.name or referred_table == qualified_table_name(table1):
+                common_constraints.add(constraint)
+    
+    return common_constraints
 
 
 def uses_default_name(constraint: Constraint | Index) -> bool:
@@ -137,12 +142,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
         )
     else:
         raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
-
-    try:
-        convention: str = table.metadata.naming_convention[key]
-        return constraint.name == (convention % values)
-    except KeyError:
-        return False
 
 
 def render_callable(
