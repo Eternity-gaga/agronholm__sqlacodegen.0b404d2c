@@ -383,9 +383,6 @@ class TablesGenerator(CodeGenerator):
             if len(index.columns) > 1 or not uses_default_name(index):
                 args.append(self.render_index(index))
 
-        if table.schema:
-            kwargs["schema"] = repr(table.schema)
-
         table_comment = getattr(table, "comment", None)
         if table_comment:
             kwargs["comment"] = repr(table.comment)
