@@ -83,7 +83,6 @@ class LiteralImport:
 @dataclass
 class Base:
     """Representation of MetaData for Tables, respectively Base for classes"""
-
     literal_imports: list[LiteralImport]
     declarations: list[str]
     metadata_ref: str
@@ -273,7 +272,6 @@ class TablesGenerator(CodeGenerator):
         # constructor parameters.
         if pkgname.startswith("sqlalchemy.dialects."):
             dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
 
             if type_.__name__ in dialect_pkg.__all__:
                 pkgname = dialect_pkgname
@@ -1500,10 +1498,5 @@ class SQLModelGenerator(DeclarativeGenerator):
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
-        for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
-            if "uselist=False" in arg:
-                rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
         return rendered_args
