@@ -1453,7 +1453,6 @@ class SQLModelGenerator(DeclarativeGenerator):
         return "\n".join(variables)
 
     def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
-        column = column_attr.column
         try:
             python_type = column.type.python_type
         except NotImplementedError:
@@ -1468,8 +1467,6 @@ class SQLModelGenerator(DeclarativeGenerator):
             self.add_literal_import("typing", "Optional")
             kwargs["default"] = None
             python_type_name = f"Optional[{python_type_name}]"
-
-        rendered_column = self.render_column(column, True)
         kwargs["sa_column"] = f"{rendered_column}"
         rendered_field = render_callable("Field", kwargs=kwargs)
         return f"{column_attr.name}: {python_type_name} = {rendered_field}"
