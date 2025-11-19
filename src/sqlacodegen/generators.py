@@ -353,11 +353,21 @@ class TablesGenerator(CodeGenerator):
         return "\n".join(declarations)
 
     def render_models(self, models: list[Model]) -> str:
-        rendered: list[str] = []
+        """Render all table models as strings joined together.
+    
+        Args:
+            models: List of Model objects to render
+        
+        Returns:
+            String containing all rendered models separated by newlines
+        """
+        rendered = []
         for model in models:
-            rendered_table = self.render_table(model.table)
-            rendered.append(f"{model.name} = {rendered_table}")
-
+            if isinstance(model, ModelClass):
+                rendered.append(self.render_class(model))
+            else:
+                rendered.append(f"{model.name} = {self.render_table(model.table)}")
+    
         return "\n\n".join(rendered)
 
     def render_table(self, table: Table) -> str:
