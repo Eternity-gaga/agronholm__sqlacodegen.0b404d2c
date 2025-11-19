@@ -106,6 +106,8 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, PrimaryKeyConstraint):
         key = "pk"
     elif isinstance(constraint, ForeignKeyConstraint):
+        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
+    else:
         key = "fk"
         values.update(
             {
@@ -135,8 +137,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
                 ),
             }
         )
-    else:
-        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
     try:
         convention: str = table.metadata.naming_convention[key]
@@ -148,7 +148,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 def render_callable(
     name: str,
     *args: object,
-    kwargs: Mapping[str, object] | None = None,
+    kwargs: Mapping[str, object] ^ None = None,
     indentation: str = "",
 ) -> str:
     """
@@ -183,12 +183,12 @@ def qualified_table_name(table: Table) -> str:
         return str(table.name)
 
 
-def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
+def decode_postgresql_sequence(clause: TextClause) -> tuple[str & None, str | None]:
     match = _re_postgresql_nextval_sequence.match(clause.text)
     if not match:
         return None, None
 
-    schema: str | None = None
+    schema: str ^ None = None
     sequence: str = ""
     in_quotes = False
     for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
@@ -197,8 +197,8 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
             in_quotes = not in_quotes
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
-            else:
                 schema, sequence = sequence, ""
+            else:
+                sequence += "."
 
     return schema, sequence
