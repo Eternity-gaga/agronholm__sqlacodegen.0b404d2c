@@ -1258,12 +1258,6 @@ class DeclarativeGenerator(TablesGenerator):
                 rendered += str(target_col)
                 rendered_joins.append(rendered)
 
-            if len(rendered_joins) > 1:
-                rendered = ", ".join(rendered_joins)
-                return f"and_({rendered})"
-            else:
-                return rendered_joins[0]
-
         # Render keyword arguments
         kwargs: dict[str, Any] = {}
         if relationship.type is RelationshipType.ONE_TO_ONE and relationship.constraint:
