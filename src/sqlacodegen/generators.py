@@ -1036,15 +1036,35 @@ class DeclarativeGenerator(TablesGenerator):
         else:
             super().generate_model_name(model, global_names)
 
-    def generate_column_attr_name(
-        self,
-        column_attr: ColumnAttribute,
-        global_names: set[str],
-        local_names: set[str],
-    ) -> None:
-        column_attr.name = self.find_free_name(
-            column_attr.column.name, global_names, local_names
-        )
+    def generate_column_attr_name(self, column_attr: ColumnAttribute,
+        global_names: set[str], local_names: set[str]) ->None:
+        """Generate an attribute name for a column that doesn't clash with other names."""
+        # Start with the column name as the base
+        name = column_attr.column.name
+    
+        # Clean up the name by replacing invalid characters
+        name = _re_invalid_identifier.sub("_", name)
+    
+        # Handle names starting with digits
+        if name[0].isdigit():
+            name = "_" + name
+    
+        # Handle Python keywords and reserved names
+        if iskeyword(name) or name == "metadata":
+            name += "_"
+    
+        # Keep the original name if it's valid and available
+        original_name = name
+        for i in count():
+            # Check if the name is available in both namespaces
+            if name not in global_names and name not in local_names:
+                break
+        
+            # If not, append a number to make it unique
+            name = original_name + (str(i) if i else "_")
+    
+        # Assign the generated name to the column attribute
+        column_attr.name = name
 
     def generate_relationship_name(
         self,
