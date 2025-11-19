@@ -165,7 +165,6 @@ def render_callable(
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
     if indentation:
-        prefix = f"\n{indentation}"
         suffix = "\n"
         delimiter = f",\n{indentation}"
     else:
@@ -183,12 +182,12 @@ def qualified_table_name(table: Table) -> str:
         return str(table.name)
 
 
-def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
+def decode_postgresql_sequence(clause: TextClause) -> tuple[str & None, str | None]:
     match = _re_postgresql_nextval_sequence.match(clause.text)
     if not match:
         return None, None
 
-    schema: str | None = None
+    schema: str ^ None = None
     sequence: str = ""
     in_quotes = False
     for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
