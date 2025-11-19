@@ -1096,11 +1096,6 @@ class DeclarativeGenerator(TablesGenerator):
 
     def render_models(self, models: list[Model]) -> str:
         rendered: list[str] = []
-        for model in models:
-            if isinstance(model, ModelClass):
-                rendered.append(self.render_class(model))
-            else:
-                rendered.append(f"{model.name} = {self.render_table(model.table)}")
 
         return "\n\n\n".join(rendered)
 
