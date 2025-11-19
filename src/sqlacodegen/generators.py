@@ -1377,9 +1377,17 @@ class SQLModelGenerator(DeclarativeGenerator):
     def views_supported(self) -> bool:
         return False
 
-    def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
-        self.add_import(Column)
-        return render_callable("Column", *args, kwargs=kwargs)
+    def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any
+        ) -> str:
+        """Render a column callable for SQLModel."""
+        if is_table:
+            self.add_import(Column)
+            return render_callable("Column", *args, kwargs=kwargs)
+        else:
+            self.add_literal_import("sqlmodel", "Field")
+            # For SQLModel, we'll use Field() with sa_column parameter
+            sa_column = render_callable("Column", *args, kwargs=kwargs)
+            return render_callable("Field", kwargs={"sa_column": sa_column})
 
     def generate_base(self) -> None:
         self.base = Base(
