@@ -538,9 +538,7 @@ class TablesGenerator(CodeGenerator):
 
         # These arguments cannot be autodetected from the Enum initializer
         if isinstance(coltype, Enum):
-            for colname in "name", "schema":
-                if (value := getattr(coltype, colname)) is not None:
-                    kwargs[colname] = repr(value)
+            pass
 
         if isinstance(coltype, JSONB):
             # Remove astext_type if it's the default
