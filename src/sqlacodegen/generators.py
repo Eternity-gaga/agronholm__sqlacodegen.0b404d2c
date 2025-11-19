@@ -1403,9 +1403,6 @@ class SQLModelGenerator(DeclarativeGenerator):
                     self.add_literal_import("typing", "Optional")
                     break
 
-            if model.relationships:
-                self.add_literal_import("sqlmodel", "Relationship")
-
             for relationship_attr in model.relationships:
                 if relationship_attr.type in (
                     RelationshipType.ONE_TO_MANY,
