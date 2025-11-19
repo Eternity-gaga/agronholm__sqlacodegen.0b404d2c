@@ -1156,48 +1156,49 @@ class DeclarativeGenerator(TablesGenerator):
         return "\n".join(variables)
 
     def render_table_args(self, table: Table) -> str:
+        """Render table-level constraints and indexes as __table_args__."""
         args: list[str] = []
-        kwargs: dict[str, str] = {}
+        kwargs: dict[str, Any] = {}
 
-        # Render constraints
+        # Collect constraints that need to be rendered
         for constraint in sorted(table.constraints, key=get_constraint_sort_key):
             if uses_default_name(constraint):
                 if isinstance(constraint, PrimaryKeyConstraint):
                     continue
-                if (
-                    isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint))
-                    and len(constraint.columns) == 1
-                ):
-                    continue
+                elif isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint)):
+                    if len(constraint.columns) == 1:
+                        continue
 
             args.append(self.render_constraint(constraint))
 
-        # Render indexes
+        # Collect indexes that need to be rendered
         for index in sorted(table.indexes, key=lambda i: i.name):
             if len(index.columns) > 1 or not uses_default_name(index):
                 args.append(self.render_index(index))
 
+        # Add schema if present
         if table.schema:
             kwargs["schema"] = table.schema
 
+        # Add table comment if present
         if table.comment:
             kwargs["comment"] = table.comment
 
-        if kwargs:
-            formatted_kwargs = pformat(kwargs)
-            if not args:
-                return formatted_kwargs
-            else:
-                args.append(formatted_kwargs)
-
-        if args:
-            rendered_args = f",\n{self.indentation}".join(args)
-            if len(args) == 1:
-                rendered_args += ","
-
-            return f"(\n{self.indentation}{rendered_args}\n)"
-        else:
+        # Format the arguments
+        if not args and not kwargs:
             return ""
+
+        if len(args) == 1 and not kwargs:
+            return args[0]
+
+        if not args and len(kwargs) == 1:
+            return f"{{{', '.join(f'{k!r}: {v!r}' for k, v in kwargs.items())}}}"
+
+        rendered_args = ", ".join(args)
+        if kwargs:
+            rendered_args += f", {{{', '.join(f'{k!r}: {v!r}' for k, v in kwargs.items())}}}"
+
+        return f"({rendered_args})"
 
     def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
         column = column_attr.column
