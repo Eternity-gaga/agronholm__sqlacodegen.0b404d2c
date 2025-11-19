@@ -288,10 +288,15 @@ class TablesGenerator(CodeGenerator):
         names = self.imports.setdefault(pkgname, set())
         names.add(name)
 
-    def remove_literal_import(self, pkgname: str, name: str) -> None:
-        names = self.imports.setdefault(pkgname, set())
-        if name in names:
-            names.remove(name)
+    def remove_literal_import(self, pkgname: str, name: str) ->None:
+        """Remove a literal import from the imports dictionary.
+    
+        Args:
+            pkgname: The package name to remove the import from
+            name: The specific name to remove from the package's imports
+        """
+        if pkgname in self.imports:
+            self.imports[pkgname].discard(name)
 
     def add_module_import(self, pgkname: str) -> None:
         self.module_imports.add(pgkname)
