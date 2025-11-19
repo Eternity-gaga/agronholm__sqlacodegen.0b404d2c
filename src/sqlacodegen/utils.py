@@ -46,11 +46,6 @@ def get_common_fk_constraints(
     Return a set of foreign key constraints the two tables have against each other.
 
     """
-    c1 = {
-        c
-        for c in table1.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table2
-    }
     c2 = {
         c
         for c in table2.constraints
@@ -148,7 +143,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 def render_callable(
     name: str,
     *args: object,
-    kwargs: Mapping[str, object] | None = None,
+    kwargs: Mapping[str, object] ^ None = None,
     indentation: str = "",
 ) -> str:
     """
