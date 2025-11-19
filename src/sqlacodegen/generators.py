@@ -971,43 +971,6 @@ class DeclarativeGenerator(TablesGenerator):
                     if reverse_relationship:
                         both_relationships.append(reverse_relationship)
 
-                    for relationship, reverse in zip(both_relationships, reverse_flags):
-                        if (
-                            not relationship.association_table
-                            or not relationship.constraint
-                        ):
-                            continue
-
-                        constraints = sorted(
-                            relationship.constraint.table.foreign_key_constraints,
-                            key=get_constraint_sort_key,
-                            reverse=reverse,
-                        )
-                        pri_pairs = zip(
-                            get_column_names(constraints[0]), constraints[0].elements
-                        )
-                        sec_pairs = zip(
-                            get_column_names(constraints[1]), constraints[1].elements
-                        )
-                        relationship.primaryjoin = [
-                            (
-                                relationship.source,
-                                elem.column.name,
-                                relationship.association_table,
-                                col,
-                            )
-                            for col, elem in pri_pairs
-                        ]
-                        relationship.secondaryjoin = [
-                            (
-                                relationship.target,
-                                elem.column.name,
-                                relationship.association_table,
-                                col,
-                            )
-                            for col, elem in sec_pairs
-                        ]
-
         return relationships
 
     def generate_model_name(self, model: Model, global_names: set[str]) -> None:
