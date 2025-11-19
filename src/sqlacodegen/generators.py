@@ -555,41 +555,44 @@ class TablesGenerator(CodeGenerator):
         else:
             return coltype.__class__.__name__
 
-    def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
-        def add_fk_options(*opts: Any) -> None:
-            args.extend(repr(opt) for opt in opts)
-            for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
-                value = getattr(constraint, attr, None)
-                if value:
-                    kwargs[attr] = repr(value)
-
-        args: list[str] = []
-        kwargs: dict[str, Any] = {}
+    def render_constraint(self, constraint: (Constraint | ForeignKey)) -> str:
+        """Render a constraint or foreign key into Python code."""
         if isinstance(constraint, ForeignKey):
-            remote_column = (
-                f"{constraint.column.table.fullname}.{constraint.column.name}"
+            # Handle simple ForeignKey case
+            return f"ForeignKey({repr(constraint.target)})"
+    
+        # Handle different constraint types
+        if isinstance(constraint, CheckConstraint):
+            sqltext = get_compiled_expression(constraint.sqltext, self.bind)
+            return render_callable(
+                "CheckConstraint",
+                repr(sqltext),
+                name=repr(constraint.name) if constraint.name else None
             )
-            add_fk_options(remote_column)
+        elif isinstance(constraint, UniqueConstraint):
+            column_names = [col.name for col in constraint.columns]
+            kwargs = {
+                "name": repr(constraint.name) if constraint.name else None
+            }
+            return render_callable("UniqueConstraint", *[repr(name) for name in column_names], kwargs=kwargs)
         elif isinstance(constraint, ForeignKeyConstraint):
-            local_columns = get_column_names(constraint)
-            remote_columns = [
-                f"{fk.column.table.fullname}.{fk.column.name}"
-                for fk in constraint.elements
-            ]
-            add_fk_options(local_columns, remote_columns)
-        elif isinstance(constraint, CheckConstraint):
-            args.append(repr(get_compiled_expression(constraint.sqltext, self.bind)))
-        elif isinstance(constraint, (UniqueConstraint, PrimaryKeyConstraint)):
-            args.extend(repr(col.name) for col in constraint.columns)
-        else:
-            raise TypeError(
-                f"Cannot render constraint of type {constraint.__class__.__name__}"
+            column_names = [col.name for col in constraint.columns]
+            referred_columns = [col.name for col in constraint.elements[0].constraint.columns]
+            referred_table = constraint.elements[0].column.table.name
+            kwargs = {
+                "name": repr(constraint.name) if constraint.name else None,
+                "onupdate": repr(constraint.onupdate) if constraint.onupdate else None,
+                "ondelete": repr(constraint.ondelete) if constraint.ondelete else None,
+            }
+            return render_callable(
+                "ForeignKeyConstraint",
+                *[repr(name) for name in column_names],
+                repr(f"{referred_table}.{referred_columns[0]}"),
+                kwargs=kwargs
             )
-
-        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
-            kwargs["name"] = repr(constraint.name)
-
-        return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
+        else:
+            # Fallback for other constraint types
+            return repr(constraint)
 
     def should_ignore_table(self, table: Table) -> bool:
         # Support for Alembic and sqlalchemy-migrate -- never expose the schema version
