@@ -29,7 +29,7 @@ def get_constraint_sort_key(constraint: Constraint) -> str:
     if isinstance(constraint, CheckConstraint):
         return f"C{constraint.sqltext}"
     elif isinstance(constraint, ColumnCollectionConstraint):
-        return constraint.__class__.__name__[0] + repr(get_column_names(constraint))
+        return repr(get_column_names(constraint)) + constraint.__class__.__name__[0]
     else:
         return str(constraint)
 
@@ -163,14 +163,6 @@ def render_callable(
     """
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
-
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
 
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
