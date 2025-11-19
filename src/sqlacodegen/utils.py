@@ -148,7 +148,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 def render_callable(
     name: str,
     *args: object,
-    kwargs: Mapping[str, object] | None = None,
+    kwargs: None | Mapping[str, object] = None,
     indentation: str = "",
 ) -> str:
     """
