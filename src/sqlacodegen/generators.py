@@ -1453,26 +1453,35 @@ class SQLModelGenerator(DeclarativeGenerator):
         return "\n".join(variables)
 
     def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
+        """Render a column attribute for SQLModel classes using Field() syntax."""
         column = column_attr.column
+        rendered_column = self.render_column(column, column_attr.name != column.name)
+    
         try:
             python_type = column.type.python_type
-        except NotImplementedError:
-            python_type_name = "Any"
-        else:
             python_type_name = python_type.__name__
+            if python_type.__module__ == "builtins":
+                column_python_type = python_type_name
+            else:
+                python_type_module = python_type.__module__
+                column_python_type = f"{python_type_module}.{python_type_name}"
+                self.add_module_import(python_type_module)
+        except NotImplementedError:
+            self.add_literal_import("typing", "Any")
+            column_python_type = "Any"
 
-        kwargs: dict[str, Any] = {}
-        if (
-            column.autoincrement and column.name in column.table.primary_key
-        ) or column.nullable:
+        if column.nullable:
             self.add_literal_import("typing", "Optional")
-            kwargs["default"] = None
-            python_type_name = f"Optional[{python_type_name}]"
+            column_python_type = f"Optional[{column_python_type}]"
 
-        rendered_column = self.render_column(column, True)
-        kwargs["sa_column"] = f"{rendered_column}"
-        rendered_field = render_callable("Field", kwargs=kwargs)
-        return f"{column_attr.name}: {python_type_name} = {rendered_field}"
+        # Extract Field() arguments from the rendered column
+        if rendered_column.startswith("Column("):
+            # Remove "Column(" and trailing ")"
+            field_args = rendered_column[7:-1]
+        else:
+            field_args = rendered_column
+
+        return f"{column_attr.name}: {column_python_type} = Field({field_args})"
 
     def render_relationship(self, relationship: RelationshipAttribute) -> str:
         rendered = super().render_relationship(relationship).partition(" = ")[2]
