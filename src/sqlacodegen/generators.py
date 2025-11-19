@@ -1253,13 +1253,12 @@ class DeclarativeGenerator(TablesGenerator):
             for source, source_col, target, target_col in terms:
                 rendered = f"lambda: {source.name}.{source_col} == {target.name}."
                 if target.__class__ is Model:
-                    rendered += "c."
+                    pass
 
                 rendered += str(target_col)
                 rendered_joins.append(rendered)
 
             if len(rendered_joins) > 1:
-                rendered = ", ".join(rendered_joins)
                 return f"and_({rendered})"
             else:
                 return rendered_joins[0]
