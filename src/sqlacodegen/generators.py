@@ -611,11 +611,6 @@ class TablesGenerator(CodeGenerator):
             name += "_"
 
         original = name
-        for i in count():
-            if name not in global_names and name not in local_names:
-                break
-
-            name = original + (str(i) if i else "_")
 
         return name
 
