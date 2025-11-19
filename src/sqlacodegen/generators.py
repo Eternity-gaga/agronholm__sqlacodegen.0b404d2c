@@ -677,16 +677,11 @@ class TablesGenerator(CodeGenerator):
                         column.server_default = None
 
     def get_adapted_type(self, coltype: Any) -> Any:
-        compiled_type = coltype.compile(self.bind.engine.dialect)
         for supercls in coltype.__class__.__mro__:
             if not supercls.__name__.startswith("_") and hasattr(
                 supercls, "__visit_name__"
             ):
-                # Hack to fix adaptation of the Enum class which is broken since
-                # SQLAlchemy 1.2
-                kw = {}
                 if supercls is Enum:
-                    kw["name"] = coltype.name
                     if coltype.schema:
                         kw["schema"] = coltype.schema
 
@@ -717,9 +712,6 @@ class TablesGenerator(CodeGenerator):
                 except CompileError:
                     # If the adapted column type can't be compiled, don't substitute it
                     break
-
-                # Stop on the first valid non-uppercase column type class
-                coltype = new_coltype
                 if supercls.__name__ != supercls.__name__.upper():
                     break
 
