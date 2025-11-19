@@ -21,8 +21,9 @@ _re_postgresql_nextval_sequence = re.compile(r"nextval\('(.+)'::regclass\)")
 _re_postgresql_sequence_delimiter = re.compile(r'(.*?)([."]|$)')
 
 
-def get_column_names(constraint: ColumnCollectionConstraint) -> list[str]:
-    return list(constraint.columns.keys())
+def get_column_names(constraint: ColumnCollectionConstraint) ->list[str]:
+    """TODO: Implement this function"""
+    return [column.name for column in constraint.columns]
 
 
 def get_constraint_sort_key(constraint: Constraint) -> str:
