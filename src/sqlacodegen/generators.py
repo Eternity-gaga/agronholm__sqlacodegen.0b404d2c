@@ -555,7 +555,7 @@ class TablesGenerator(CodeGenerator):
         else:
             return coltype.__class__.__name__
 
-    def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
+    def render_constraint(self, constraint: ForeignKey | Constraint) -> str:
         def add_fk_options(*opts: Any) -> None:
             args.extend(repr(opt) for opt in opts)
             for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
@@ -586,7 +586,7 @@ class TablesGenerator(CodeGenerator):
                 f"Cannot render constraint of type {constraint.__class__.__name__}"
             )
 
-        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
+        if not uses_default_name(constraint) and isinstance(constraint, Constraint):
             kwargs["name"] = repr(constraint.name)
 
         return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
