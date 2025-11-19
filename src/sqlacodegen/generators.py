@@ -1016,10 +1016,6 @@ class DeclarativeGenerator(TablesGenerator):
             preferred_name = "".join(
                 part[:1].upper() + part[1:] for part in preferred_name.split("_")
             )
-            if "use_inflect" in self.options:
-                singular_name = self.inflect_engine.singular_noun(preferred_name)
-                if singular_name:
-                    preferred_name = singular_name
 
             model.name = self.find_free_name(preferred_name, global_names)
 
