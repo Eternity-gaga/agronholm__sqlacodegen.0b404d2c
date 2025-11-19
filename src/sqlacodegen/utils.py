@@ -60,7 +60,7 @@ def get_common_fk_constraints(
 
 
 def uses_default_name(constraint: Constraint | Index) -> bool:
-    if not constraint.name or constraint.table is None:
+    if constraint.table is None or not constraint.name:
         return True
 
     table = constraint.table
