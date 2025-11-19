@@ -393,12 +393,21 @@ class TablesGenerator(CodeGenerator):
         return render_callable("Table", *args, kwargs=kwargs, indentation="    ")
 
     def render_index(self, index: Index) -> str:
-        extra_args = [repr(col.name) for col in index.columns]
-        kwargs = {}
+        """Render an Index object into a string representation."""
+        args: list[str] = []
+        kwargs: dict[str, Any] = {}
+    
+        # Add column names to args
+        args.extend(repr(col.name) for col in index.columns)
+    
+        # Add index-specific parameters
         if index.unique:
             kwargs["unique"] = True
-
-        return render_callable("Index", repr(index.name), *extra_args, kwargs=kwargs)
+    
+        if not uses_default_name(index):
+            kwargs["name"] = repr(index.name)
+    
+        return render_callable("Index", *args, kwargs=kwargs)
 
     # TODO find better solution for is_table
     def render_column(
