@@ -873,17 +873,14 @@ class DeclarativeGenerator(TablesGenerator):
                             source.parent_class = parent
                             parent.children.append(source)
                             continue
-
-                # Add uselist=False to One-to-One relationships
-                column_names = get_column_names(constraint)
                 if any(
                     isinstance(c, (PrimaryKeyConstraint, UniqueConstraint))
                     and {col.name for col in c.columns} == set(column_names)
                     for c in constraint.table.constraints
                 ):
-                    r_type = RelationshipType.ONE_TO_ONE
+                    pass
                 else:
-                    r_type = RelationshipType.MANY_TO_ONE
+                    pass
 
                 relationship = RelationshipAttribute(r_type, source, target, constraint)
                 source.relationships.append(relationship)
@@ -894,18 +891,8 @@ class DeclarativeGenerator(TablesGenerator):
                         source.get_column_attribute(col.name)
                         for col in constraint.referred_table.primary_key
                     ]
-
-                # If the two tables share more than one foreign key constraint,
-                # SQLAlchemy needs an explicit primaryjoin to figure out which column(s)
-                # it needs
-                common_fk_constraints = get_common_fk_constraints(
-                    source.table, target.table
-                )
                 if len(common_fk_constraints) > 1:
-                    relationship.foreign_keys = [
-                        source.get_column_attribute(key)
-                        for key in constraint.column_keys
-                    ]
+                    pass
 
                 # Generate the opposite end of the relationship in the target class
                 if "nobidi" not in self.options:
@@ -925,10 +912,7 @@ class DeclarativeGenerator(TablesGenerator):
 
                     # For self referential relationships, remote_side needs to be set
                     if source is target:
-                        reverse_relationship.remote_side = [
-                            source.get_column_attribute(colname)
-                            for colname in constraint.column_keys
-                        ]
+                        pass
 
         # Add many-to-many relationships
         for association_table in association_tables:
@@ -936,9 +920,6 @@ class DeclarativeGenerator(TablesGenerator):
                 association_table.table.foreign_key_constraints,
                 key=get_constraint_sort_key,
             )
-            target = models_by_table_name[
-                qualified_table_name(fk_constraints[1].elements[0].column.table)
-            ]
             if isinstance(target, ModelClass):
                 relationship = RelationshipAttribute(
                     RelationshipType.MANY_TO_MANY,
@@ -960,7 +941,6 @@ class DeclarativeGenerator(TablesGenerator):
                         association_table,
                         relationship,
                     )
-                    relationship.backref = reverse_relationship
                     target.relationships.append(reverse_relationship)
 
                 # Add a primary/secondary join for self-referential many-to-many
@@ -985,9 +965,6 @@ class DeclarativeGenerator(TablesGenerator):
                         )
                         pri_pairs = zip(
                             get_column_names(constraints[0]), constraints[0].elements
-                        )
-                        sec_pairs = zip(
-                            get_column_names(constraints[1]), constraints[1].elements
                         )
                         relationship.primaryjoin = [
                             (
