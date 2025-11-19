@@ -782,13 +782,6 @@ class DeclarativeGenerator(TablesGenerator):
             fk_constraints = sorted(
                 table.foreign_key_constraints, key=get_constraint_sort_key
             )
-            if len(fk_constraints) == 2 and all(
-                col.foreign_keys for col in table.columns
-            ):
-                model = models_by_table_name[qualified_name] = Model(table)
-                tablename = fk_constraints[0].elements[0].column.table.name
-                links[tablename].append(model)
-                continue
 
             # Only form model classes for tables that have a primary key and are not
             # association tables
@@ -813,8 +806,6 @@ class DeclarativeGenerator(TablesGenerator):
         # Nest inherited classes in their superclasses to ensure proper ordering
         if "nojoined" not in self.options:
             for model in list(models_by_table_name.values()):
-                if not isinstance(model, ModelClass):
-                    continue
 
                 pk_column_names = {col.name for col in model.table.primary_key.columns}
                 for constraint in model.table.foreign_key_constraints:
@@ -822,9 +813,6 @@ class DeclarativeGenerator(TablesGenerator):
                         target = models_by_table_name[
                             qualified_table_name(constraint.elements[0].column.table)
                         ]
-                        if isinstance(target, ModelClass):
-                            model.parent_class = target
-                            target.children.append(model)
 
         # Change base if we only have tables
         if not any(
