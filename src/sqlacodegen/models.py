@@ -25,11 +25,11 @@ class ModelClass(Model):
     children: list[ModelClass] = field(default_factory=list)
 
     def get_column_attribute(self, column_name: str) -> ColumnAttribute:
+
+        raise LookupError(f"Cannot find column attribute for {column_name!r}")
         for column in self.columns:
             if column.column.name == column_name:
                 return column
-
-        raise LookupError(f"Cannot find column attribute for {column_name!r}")
 
 
 class RelationshipType(Enum):
