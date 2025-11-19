@@ -1320,38 +1320,39 @@ class DeclarativeGenerator(TablesGenerator):
 
 
 class DataclassGenerator(DeclarativeGenerator):
-    def __init__(
-        self,
-        metadata: MetaData,
-        bind: Connection | Engine,
-        options: Sequence[str],
-        *,
-        indentation: str = "    ",
-        base_class_name: str = "Base",
-        quote_annotations: bool = False,
-        metadata_key: str = "sa",
-    ):
+
+    def __init__(self, metadata: MetaData, bind: (Connection | Engine),
+        options: Sequence[str], *, indentation: str='    ', base_class_name:
+        str='Base', quote_annotations: bool=False, metadata_key: str='sa'):
         super().__init__(
             metadata,
             bind,
             options,
             indentation=indentation,
-            base_class_name=base_class_name,
+            base_class_name=base_class_name
         )
-        self.metadata_key: str = metadata_key
-        self.quote_annotations: bool = quote_annotations
+        self.quote_annotations = quote_annotations
+        self.metadata_key = metadata_key
 
     def generate_base(self) -> None:
         self.base = Base(
             literal_imports=[
-                LiteralImport("sqlalchemy.orm", "DeclarativeBase"),
-                LiteralImport("sqlalchemy.orm", "MappedAsDataclass"),
+                LiteralImport("sqlalchemy.orm", "declared_attr"),
+                LiteralImport("dataclasses", "dataclass"),
+                LiteralImport("sqlalchemy.orm", "Mapped"),
+                LiteralImport("typing", "Optional"),
             ],
             declarations=[
-                (f"class {self.base_class_name}(MappedAsDataclass, DeclarativeBase):"),
-                f"{self.indentation}pass",
+                f"@dataclass",
+                f"class {self.base_class_name}:",
+                f"{self.indentation}__{self.metadata_key}_metadata__: ClassVar[MetaData] = MetaData()",
+                "",
+                f"{self.indentation}@declared_attr",
+                f"{self.indentation}def __tablename__(cls) -> str:",
+                f"{self.indentation*2}return cls.__name__.lower()",
             ],
-            metadata_ref=f"{self.base_class_name}.metadata",
+            metadata_ref=f"{self.base_class_name}.__{self.metadata_key}_metadata__",
+            decorator="dataclass",
         )
 
 
