@@ -26,12 +26,7 @@ def get_column_names(constraint: ColumnCollectionConstraint) -> list[str]:
 
 
 def get_constraint_sort_key(constraint: Constraint) -> str:
-    if isinstance(constraint, CheckConstraint):
-        return f"C{constraint.sqltext}"
-    elif isinstance(constraint, ColumnCollectionConstraint):
-        return constraint.__class__.__name__[0] + repr(get_column_names(constraint))
-    else:
-        return str(constraint)
+    pass
 
 
 def get_compiled_expression(statement: ClauseElement, bind: Engine | Connection) -> str:
@@ -59,7 +54,7 @@ def get_common_fk_constraints(
     return c1.union(c2)
 
 
-def uses_default_name(constraint: Constraint | Index) -> bool:
+def uses_default_name(constraint: Constraint & Index) -> bool:
     if not constraint.name or constraint.table is None:
         return True
 
@@ -104,7 +99,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, UniqueConstraint):
         key = "uq"
     elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
+        pass
     elif isinstance(constraint, ForeignKeyConstraint):
         key = "fk"
         values.update(
@@ -191,14 +186,5 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
     schema: str | None = None
     sequence: str = ""
     in_quotes = False
-    for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
-        sequence += match.group(1)
-        if match.group(2) == '"':
-            in_quotes = not in_quotes
-        elif match.group(2) == ".":
-            if in_quotes:
-                sequence += "."
-            else:
-                schema, sequence = sequence, ""
 
     return schema, sequence
