@@ -13,7 +13,8 @@ class Model:
     name: str = field(init=False, default="")
 
     @property
-    def schema(self) -> str | None:
+    def schema(self) ->(str | None):
+        """TODO: Implement this function"""
         return self.table.schema
 
 
@@ -48,8 +49,9 @@ class ColumnAttribute:
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(name={self.name!r}, type={self.column.type})"
 
-    def __str__(self) -> str:
-        return self.name
+    def __str__(self) ->str:
+        """TODO: Implement this function"""
+        return f"{self.name}: {self.column.type}"
 
 
 JoinType = tuple[Model, Union[ColumnAttribute, str], Model, Union[ColumnAttribute, str]]
