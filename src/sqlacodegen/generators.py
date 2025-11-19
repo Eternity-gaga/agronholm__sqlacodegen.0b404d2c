@@ -361,36 +361,33 @@ class TablesGenerator(CodeGenerator):
         return "\n\n".join(rendered)
 
     def render_table(self, table: Table) -> str:
-        args: list[str] = [f"{table.name!r}, {self.base.metadata_ref}"]
-        kwargs: dict[str, object] = {}
-        for column in table.columns:
-            # Cast is required because of a bug in the SQLAlchemy stubs regarding
-            # Table.columns
-            args.append(self.render_column(column, True, is_table=True))
+        """Render a SQLAlchemy Table constructor call."""
+        args = [repr(table.name), self.base.metadata_ref]
+        kwargs: dict[str, Any] = {}
 
+        # Render columns
+        columns = [
+            self.render_column(column, show_name=True, is_table=True)
+            for column in table.c
+        ]
+        args.extend(columns)
+
+        # Render constraints and indexes
         for constraint in sorted(table.constraints, key=get_constraint_sort_key):
-            if uses_default_name(constraint):
-                if isinstance(constraint, PrimaryKeyConstraint):
-                    continue
-                elif isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint)):
-                    if len(constraint.columns) == 1:
-                        continue
-
-            args.append(self.render_constraint(constraint))
+            if not uses_default_name(constraint):
+                args.append(self.render_constraint(constraint))
 
         for index in sorted(table.indexes, key=lambda i: i.name):
-            # One-column indexes should be rendered as index=True on columns
-            if len(index.columns) > 1 or not uses_default_name(index):
+            if not uses_default_name(index):
                 args.append(self.render_index(index))
 
+        # Add schema and comment if present
         if table.schema:
-            kwargs["schema"] = repr(table.schema)
+            kwargs["schema"] = table.schema
+        if table.comment:
+            kwargs["comment"] = table.comment
 
-        table_comment = getattr(table, "comment", None)
-        if table_comment:
-            kwargs["comment"] = repr(table.comment)
-
-        return render_callable("Table", *args, kwargs=kwargs, indentation="    ")
+        return render_callable("Table", *args, kwargs=kwargs)
 
     def render_index(self, index: Index) -> str:
         extra_args = [repr(col.name) for col in index.columns]
