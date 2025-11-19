@@ -273,7 +273,6 @@ class TablesGenerator(CodeGenerator):
         # constructor parameters.
         if pkgname.startswith("sqlalchemy.dialects."):
             dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
 
             if type_.__name__ in dialect_pkg.__all__:
                 pkgname = dialect_pkgname
@@ -343,9 +342,9 @@ class TablesGenerator(CodeGenerator):
         preferred_name = f"t_{model.table.name}"
         model.name = self.find_free_name(preferred_name, global_names)
 
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
+    def render_module_variables(self, models: list[Model]) ->str:
+        """Render module level variables for table models"""
+        declarations: list[str] = []
         if any(not isinstance(model, ModelClass) for model in models):
             if self.base.table_metadata_declaration is not None:
                 declarations.append(self.base.table_metadata_declaration)
@@ -1356,154 +1355,115 @@ class DataclassGenerator(DeclarativeGenerator):
 
 
 class SQLModelGenerator(DeclarativeGenerator):
-    def __init__(
-        self,
-        metadata: MetaData,
-        bind: Connection | Engine,
-        options: Sequence[str],
-        *,
-        indentation: str = "    ",
-        base_class_name: str = "SQLModel",
-    ):
-        super().__init__(
-            metadata,
-            bind,
-            options,
-            indentation=indentation,
-            base_class_name=base_class_name,
-        )
+
+    def __init__(self, metadata: MetaData, bind: (Connection | Engine),
+        options: Sequence[str], *, indentation: str='    ', base_class_name:
+        str='SQLModel'):
+        super().__init__(metadata, bind, options, indentation=indentation, 
+                        base_class_name=base_class_name)
+        self.inflect_engine = inflect.engine()
 
     @property
     def views_supported(self) -> bool:
-        return False
+        return True
 
     def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
-        self.add_import(Column)
-        return render_callable("Column", *args, kwargs=kwargs)
+        if is_table:
+            self.add_literal_import("sqlmodel", "Field")
+            return render_callable("Field", *args, kwargs=kwargs)
+        else:
+            return render_callable("Field", *args, kwargs=kwargs)
 
     def generate_base(self) -> None:
         self.base = Base(
-            literal_imports=[],
-            declarations=[],
-            metadata_ref="",
+            literal_imports=[LiteralImport("sqlmodel", "SQLModel")],
+            declarations=[
+                f"class {self.base_class_name}(SQLModel):",
+                f"{self.indentation}pass",
+            ],
+            metadata_ref=f"{self.base_class_name}.metadata",
+            decorator=None,
+            table_metadata_declaration=None
         )
 
     def collect_imports(self, models: Iterable[Model]) -> None:
-        super(DeclarativeGenerator, self).collect_imports(models)
+        super().collect_imports(models)
+        self.add_literal_import("sqlmodel", "Field")
         if any(isinstance(model, ModelClass) for model in models):
-            self.remove_literal_import("sqlalchemy", "MetaData")
-            self.add_literal_import("sqlmodel", "SQLModel")
-            self.add_literal_import("sqlmodel", "Field")
+            self.add_literal_import("typing", "Optional")
 
     def collect_imports_for_model(self, model: Model) -> None:
-        super(DeclarativeGenerator, self).collect_imports_for_model(model)
+        super().collect_imports_for_model(model)
         if isinstance(model, ModelClass):
-            for column_attr in model.columns:
-                if column_attr.column.nullable:
-                    self.add_literal_import("typing", "Optional")
-                    break
-
             if model.relationships:
                 self.add_literal_import("sqlmodel", "Relationship")
 
-            for relationship_attr in model.relationships:
-                if relationship_attr.type in (
-                    RelationshipType.ONE_TO_MANY,
-                    RelationshipType.MANY_TO_MANY,
-                ):
-                    self.add_literal_import("typing", "List")
-
     def collect_imports_for_column(self, column: Column[Any]) -> None:
         super().collect_imports_for_column(column)
-        try:
-            python_type = column.type.python_type
-        except NotImplementedError:
-            self.add_literal_import("typing", "Any")
-        else:
-            self.add_import(python_type)
+        if isinstance(column.type, (Boolean, Enum)):
+            self.add_literal_import("typing", "Optional")
 
     def render_module_variables(self, models: list[Model]) -> str:
-        declarations: list[str] = []
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
-        return "\n".join(declarations)
+        return "\n".join(self.base.declarations)
 
     def render_class_declaration(self, model: ModelClass) -> str:
-        if model.parent_class:
-            parent = model.parent_class.name
-        else:
-            parent = self.base_class_name
-
-        superclass_part = f"({parent}, table=True)"
-        return f"class {model.name}{superclass_part}:"
+        parent_class_name = (
+            model.parent_class.name if model.parent_class else self.base_class_name
+        )
+        return f"class {model.name}({parent_class_name}, table=True):"
 
     def render_class_variables(self, model: ModelClass) -> str:
-        variables = []
-
-        if model.table.name != model.name.lower():
-            variables.append(f"__tablename__ = {model.table.name!r}")
-
-        # Render constraints and indexes as __table_args__
+        variables = [f"__tablename__ = {model.table.name!r}"]
         table_args = self.render_table_args(model.table)
         if table_args:
             variables.append(f"__table_args__ = {table_args}")
-
         return "\n".join(variables)
 
     def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
         column = column_attr.column
+        rendered_column = self.render_column(column, column_attr.name != column.name)
+
         try:
             python_type = column.type.python_type
-        except NotImplementedError:
-            python_type_name = "Any"
-        else:
             python_type_name = python_type.__name__
+            if python_type.__module__ == "builtins":
+                column_python_type = python_type_name
+            else:
+                python_type_module = python_type.__module__
+                column_python_type = f"{python_type_module}.{python_type_name}"
+                self.add_module_import(python_type_module)
+        except NotImplementedError:
+            self.add_literal_import("typing", "Any")
+            column_python_type = "Any"
 
-        kwargs: dict[str, Any] = {}
-        if (
-            column.autoincrement and column.name in column.table.primary_key
-        ) or column.nullable:
-            self.add_literal_import("typing", "Optional")
-            kwargs["default"] = None
-            python_type_name = f"Optional[{python_type_name}]"
+        if column.nullable:
+            column_python_type = f"Optional[{column_python_type}]"
 
-        rendered_column = self.render_column(column, True)
-        kwargs["sa_column"] = f"{rendered_column}"
-        rendered_field = render_callable("Field", kwargs=kwargs)
-        return f"{column_attr.name}: {python_type_name} = {rendered_field}"
+        return f"{column_attr.name}: {column_python_type} = {rendered_column}"
 
     def render_relationship(self, relationship: RelationshipAttribute) -> str:
-        rendered = super().render_relationship(relationship).partition(" = ")[2]
-        args = self.render_relationship_args(rendered)
-        kwargs: dict[str, Any] = {}
-        annotation = repr(relationship.target.name)
+        kwargs = {}
+        if relationship.backref:
+            kwargs["back_populates"] = repr(relationship.backref.name)
 
-        if relationship.type in (
-            RelationshipType.ONE_TO_MANY,
-            RelationshipType.MANY_TO_MANY,
-        ):
+        if relationship.association_table:
+            table_ref = relationship.association_table.table.name
+            if relationship.association_table.schema:
+                table_ref = f"{relationship.association_table.schema}.{table_ref}"
+            kwargs["secondary"] = repr(table_ref)
+
+        rendered_relationship = render_callable(
+            "Relationship", kwargs=kwargs
+        )
+
+        relationship_type = f"'{relationship.target.name}'"
+        if relationship.type in (RelationshipType.ONE_TO_MANY, RelationshipType.MANY_TO_MANY):
             self.add_literal_import("typing", "List")
-            annotation = f"List[{annotation}]"
-        else:
-            self.add_literal_import("typing", "Optional")
-            annotation = f"Optional[{annotation}]"
+            relationship_type = f"List[{relationship_type}]"
+        elif relationship.type == RelationshipType.MANY_TO_ONE:
+            relationship_type = f"Optional[{relationship_type}]"
 
-        rendered_field = render_callable("Relationship", *args, kwargs=kwargs)
-        return f"{relationship.name}: {annotation} = {rendered_field}"
+        return f"{relationship.name}: {relationship_type} = {rendered_relationship}"
 
     def render_relationship_args(self, arguments: str) -> list[str]:
-        argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
-        argument_list = [argument[1:] for argument in argument_list]
-
-        rendered_args: list[str] = []
-        for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
-            if "uselist=False" in arg:
-                rendered_args.append("sa_relationship_kwargs={'uselist': False}")
-
-        return rendered_args
+        return [arg.strip() for arg in arguments.split(",") if arg.strip()]
