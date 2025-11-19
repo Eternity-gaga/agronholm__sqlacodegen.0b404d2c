@@ -599,25 +599,25 @@ class TablesGenerator(CodeGenerator):
     def find_free_name(
         self, name: str, global_names: set[str], local_names: Collection[str] = ()
     ) -> str:
-        """
-        Generate an attribute name that does not clash with other local or global names.
-        """
-        name = name.strip()
-        assert name, "Identifier cannot be empty"
-        name = _re_invalid_identifier.sub("_", name)
-        if name[0].isdigit():
-            name = "_" + name
-        elif iskeyword(name) or name == "metadata":
-            name += "_"
-
-        original = name
         for i in count():
             if name not in global_names and name not in local_names:
                 break
 
             name = original + (str(i) if i else "_")
+        """
+        Generate an attribute name that does not clash with other local or global names.
+        """
+
+        original = name
+        name = name.strip()
 
         return name
+        if name[0].isdigit():
+            name = "_" + name
+        elif iskeyword(name) or name == "metadata":
+            name += "_"
+        name = _re_invalid_identifier.sub("_", name)
+        assert name, "Identifier cannot be empty"
 
     def fix_column_types(self, table: Table) -> None:
         """Adjust the reflected column types."""
