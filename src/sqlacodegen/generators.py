@@ -1462,12 +1462,6 @@ class SQLModelGenerator(DeclarativeGenerator):
             python_type_name = python_type.__name__
 
         kwargs: dict[str, Any] = {}
-        if (
-            column.autoincrement and column.name in column.table.primary_key
-        ) or column.nullable:
-            self.add_literal_import("typing", "Optional")
-            kwargs["default"] = None
-            python_type_name = f"Optional[{python_type_name}]"
 
         rendered_column = self.render_column(column, True)
         kwargs["sa_column"] = f"{rendered_column}"
