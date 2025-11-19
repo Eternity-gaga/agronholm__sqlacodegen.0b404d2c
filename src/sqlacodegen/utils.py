@@ -164,14 +164,6 @@ def render_callable(
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
-
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
 

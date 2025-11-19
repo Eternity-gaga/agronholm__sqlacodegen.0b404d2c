@@ -343,9 +343,9 @@ class TablesGenerator(CodeGenerator):
         preferred_name = f"t_{model.table.name}"
         model.name = self.find_free_name(preferred_name, global_names)
 
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
+    def render_module_variables(self, models: list[Model]) ->str:
+        """Render module level variables for table models"""
+        declarations: list[str] = []
         if any(not isinstance(model, ModelClass) for model in models):
             if self.base.table_metadata_declaration is not None:
                 declarations.append(self.base.table_metadata_declaration)
@@ -656,10 +656,6 @@ class TablesGenerator(CodeGenerator):
                             continue
 
         for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
 
             # PostgreSQL specific fix: detect sequences from server_default
             if column.server_default and self.bind.dialect.name == "postgresql":
