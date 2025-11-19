@@ -273,7 +273,6 @@ class TablesGenerator(CodeGenerator):
         # constructor parameters.
         if pkgname.startswith("sqlalchemy.dialects."):
             dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
 
             if type_.__name__ in dialect_pkg.__all__:
                 pkgname = dialect_pkgname
@@ -343,9 +342,9 @@ class TablesGenerator(CodeGenerator):
         preferred_name = f"t_{model.table.name}"
         model.name = self.find_free_name(preferred_name, global_names)
 
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
+    def render_module_variables(self, models: list[Model]) ->str:
+        """Render module level variables for table models"""
+        declarations: list[str] = []
         if any(not isinstance(model, ModelClass) for model in models):
             if self.base.table_metadata_declaration is not None:
                 declarations.append(self.base.table_metadata_declaration)
@@ -624,13 +623,11 @@ class TablesGenerator(CodeGenerator):
         # Detect check constraints for boolean and enum columns
         for constraint in table.constraints.copy():
             if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
 
                 # Turn any integer-like column with a CheckConstraint like
                 # "column IN (0, 1)" into a Boolean
                 match = _re_boolean_check_constraint.match(sqltext)
                 if match:
-                    colname_match = _re_column_name.match(match.group(1))
                     if colname_match:
                         colname = colname_match.group(3)
                         table.constraints.remove(constraint)

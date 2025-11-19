@@ -65,16 +65,8 @@ def main() -> None:
         print(version("sqlacodegen"))
         return
 
-    if not args.url:
-        print("You must supply a url\n", file=sys.stderr)
-        parser.print_help()
-        return
-
     if citext:
         print(f"Using sqlalchemy-citext {version('citext')}")
-
-    if geoalchemy2:
-        print(f"Using geoalchemy2 {version('geoalchemy2')}")
 
     if pgvector:
         print(f"Using pgvector {version('pgvector')}")
@@ -90,26 +82,7 @@ def main() -> None:
     generator_class = generators[args.generator].load()
     generator = generator_class(metadata, engine, options)
 
-    if not generator.views_supported:
-        name = generator_class.__name__
-        print(
-            f"VIEW models will not be generated when using the '{name}' generator",
-            file=sys.stderr,
-        )
-
     for schema in schemas:
         metadata.reflect(
             engine, schema, (generator.views_supported and not args.noviews), tables
         )
-
-    # Open the target file (if given)
-    with ExitStack() as stack:
-        outfile: TextIO
-        if args.outfile:
-            outfile = open(args.outfile, "w", encoding="utf-8")
-            stack.enter_context(outfile)
-        else:
-            outfile = sys.stdout
-
-        # Write the generated model code to the specified file or standard output
-        outfile.write(generator.generate())
