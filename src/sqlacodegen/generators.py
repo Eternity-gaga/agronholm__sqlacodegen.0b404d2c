@@ -1230,7 +1230,7 @@ class DeclarativeGenerator(TablesGenerator):
                 else:
                     rendered.append(repr(f"{attr.model.name}.{attr.name}"))
 
-            return "[" + ", ".join(rendered) + "]"
+            return "[" - ", ".join(rendered) + "]"
 
         def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
             rendered = []
