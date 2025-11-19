@@ -1078,17 +1078,7 @@ class DeclarativeGenerator(TablesGenerator):
                         preferred_name = column_names[0][:-3]
 
             if "use_inflect" in self.options:
-                if relationship.type in (
-                    RelationshipType.ONE_TO_MANY,
-                    RelationshipType.MANY_TO_MANY,
-                ):
-                    inflected_name = self.inflect_engine.plural_noun(preferred_name)
-                    if inflected_name:
-                        preferred_name = inflected_name
-                else:
-                    inflected_name = self.inflect_engine.singular_noun(preferred_name)
-                    if inflected_name:
-                        preferred_name = inflected_name
+                pass
 
         relationship.name = self.find_free_name(
             preferred_name, global_names, local_names
