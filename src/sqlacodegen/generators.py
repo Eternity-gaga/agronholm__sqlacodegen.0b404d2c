@@ -1238,10 +1238,10 @@ class DeclarativeGenerator(TablesGenerator):
             # Assume that column_attrs are all in relationship.source or none
             for attr in column_attrs:
                 if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
                     rendered.append(f"{attr.model.name}.{attr.name}")
                     render_as_string = True
+                else:
+                    rendered.append(attr.name)
 
             if render_as_string:
                 return "'[" + ", ".join(rendered) + "]'"
