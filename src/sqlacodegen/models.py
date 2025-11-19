@@ -67,12 +67,12 @@ class RelationshipAttribute:
     foreign_keys: list[ColumnAttribute] = field(default_factory=list)
     primaryjoin: list[JoinType] = field(default_factory=list)
     secondaryjoin: list[JoinType] = field(default_factory=list)
-    name: str = field(init=False, default="")
+    name: str = field(init=False, default='')
 
     def __repr__(self) -> str:
         return (
             f"{self.__class__.__name__}(name={self.name!r}, type={self.type}, "
-            f"target={self.target.name})"
+            f"source={self.source.name!r}, target={self.target.name!r})"
         )
 
     def __str__(self) -> str:
