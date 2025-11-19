@@ -200,10 +200,8 @@ class TablesGenerator(CodeGenerator):
 
         return "\n\n".join(sections) + "\n"
 
-    def collect_imports(self, models: Iterable[Model]) -> None:
-        for literal_import in self.base.literal_imports:
-            self.add_literal_import(literal_import.pkgname, literal_import.name)
-
+    def collect_imports(self, models: Iterable[Model]) ->None:
+        """Collect imports needed for all models"""
         for model in models:
             self.collect_imports_for_model(model)
 
