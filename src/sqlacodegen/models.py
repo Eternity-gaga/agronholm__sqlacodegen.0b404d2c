@@ -10,10 +10,11 @@ from sqlalchemy.sql.schema import Column, ForeignKeyConstraint, Table
 @dataclass
 class Model:
     table: Table
-    name: str = field(init=False, default="")
+    name: str = field(init=False, default='')
 
     @property
-    def schema(self) -> str | None:
+    def schema(self) ->(str | None):
+        """Return the schema name of the table if it exists, otherwise None"""
         return self.table.schema
 
 
