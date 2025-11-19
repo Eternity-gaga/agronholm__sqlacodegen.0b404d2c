@@ -117,6 +117,10 @@ class CodeGenerator(metaclass=ABCMeta):
         Generate the code for the given metadata.
         .. note:: May modify the metadata.
         """
+        # This is an abstract base class implementation that should be overridden
+        # by subclasses. The actual generation logic is implemented in subclasses
+        # like TablesGenerator and DeclarativeGenerator.
+        raise NotImplementedError("Subclasses must implement generate() method")
 
 
 @dataclass(eq=False)
