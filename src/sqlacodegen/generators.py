@@ -425,15 +425,6 @@ class TablesGenerator(CodeGenerator):
             i.unique and set(i.columns) == {column} and uses_default_name(i)
             for i in column.table.indexes
         )
-        is_primary = (
-            any(
-                isinstance(c, PrimaryKeyConstraint)
-                and column.name in c.columns
-                and uses_default_name(c)
-                for c in column.table.constraints
-            )
-            or column.primary_key
-        )
         has_index = any(
             set(i.columns) == {column} and uses_default_name(i)
             for i in column.table.indexes
@@ -464,7 +455,6 @@ class TablesGenerator(CodeGenerator):
             column.unique = True
             kwargs["unique"] = True
         if has_index:
-            column.index = True
             kwarg.append("index")
             kwargs["index"] = True
 
