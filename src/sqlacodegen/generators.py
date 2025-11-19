@@ -501,57 +501,25 @@ class TablesGenerator(CodeGenerator):
             return render_callable("mapped_column", *args, kwargs=kwargs)
 
     def render_column_type(self, coltype: object) -> str:
-        args = []
-        kwargs: dict[str, Any] = {}
-        sig = inspect.signature(coltype.__class__.__init__)
-        defaults = {param.name: param.default for param in sig.parameters.values()}
-        missing = object()
-        use_kwargs = False
-        for param in list(sig.parameters.values())[1:]:
-            # Remove annoyances like _warn_on_bytestring
-            if param.name.startswith("_"):
-                continue
-            elif param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
-                use_kwargs = True
-                continue
-
-            value = getattr(coltype, param.name, missing)
-            default = defaults.get(param.name, missing)
-            if value is missing or value == default:
-                use_kwargs = True
-            elif use_kwargs:
-                kwargs[param.name] = repr(value)
-            else:
-                args.append(repr(value))
-
-        vararg = next(
-            (
-                param.name
-                for param in sig.parameters.values()
-                if param.kind is Parameter.VAR_POSITIONAL
-            ),
-            None,
-        )
-        if vararg and hasattr(coltype, vararg):
-            varargs_repr = [repr(arg) for arg in getattr(coltype, vararg)]
-            args.extend(varargs_repr)
-
-        # These arguments cannot be autodetected from the Enum initializer
-        if isinstance(coltype, Enum):
-            for colname in "name", "schema":
-                if (value := getattr(coltype, colname)) is not None:
-                    kwargs[colname] = repr(value)
-
-        if isinstance(coltype, JSONB):
-            # Remove astext_type if it's the default
-            if (
-                isinstance(coltype.astext_type, Text)
-                and coltype.astext_type.length is None
-            ):
-                del kwargs["astext_type"]
-
-        if args or kwargs:
-            return render_callable(coltype.__class__.__name__, *args, kwargs=kwargs)
+        """Render a SQLAlchemy column type into a string representation."""
+        if isinstance(coltype, ARRAY):
+            item_type = self.render_column_type(coltype.item_type)
+            return f"ARRAY({item_type})"
+        elif isinstance(coltype, Enum):
+            enum_items = ", ".join(repr(item) for item in coltype.enums)
+            kwargs = {}
+            if coltype.name:
+                kwargs["name"] = repr(coltype.name)
+            if coltype.native_enum is not None:
+                kwargs["native_enum"] = coltype.native_enum
+            if coltype.schema:
+                kwargs["schema"] = repr(coltype.schema)
+            return render_callable("Enum", *enum_items.split(", "), kwargs=kwargs)
+        elif isinstance(coltype, JSONB):
+            kwargs = {}
+            if not isinstance(coltype.astext_type, Text) or coltype.astext_type.length is not None:
+                kwargs["astext_type"] = self.render_column_type(coltype.astext_type)
+            return render_callable("JSONB", kwargs=kwargs)
         else:
             return coltype.__class__.__name__
 
