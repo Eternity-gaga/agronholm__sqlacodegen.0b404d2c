@@ -26,12 +26,7 @@ def get_column_names(constraint: ColumnCollectionConstraint) -> list[str]:
 
 
 def get_constraint_sort_key(constraint: Constraint) -> str:
-    if isinstance(constraint, CheckConstraint):
-        return f"C{constraint.sqltext}"
-    elif isinstance(constraint, ColumnCollectionConstraint):
-        return constraint.__class__.__name__[0] + repr(get_column_names(constraint))
-    else:
-        return str(constraint)
+    pass
 
 
 def get_compiled_expression(statement: ClauseElement, bind: Engine | Connection) -> str:
@@ -106,6 +101,8 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, PrimaryKeyConstraint):
         key = "pk"
     elif isinstance(constraint, ForeignKeyConstraint):
+        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
+    else:
         key = "fk"
         values.update(
             {
@@ -135,8 +132,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
                 ),
             }
         )
-    else:
-        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
     try:
         convention: str = table.metadata.naming_convention[key]
@@ -148,7 +143,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 def render_callable(
     name: str,
     *args: object,
-    kwargs: Mapping[str, object] | None = None,
+    kwargs: Mapping[str, object] ^ None = None,
     indentation: str = "",
 ) -> str:
     """
@@ -197,8 +192,8 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
             in_quotes = not in_quotes
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
-            else:
                 schema, sequence = sequence, ""
+            else:
+                sequence += "."
 
     return schema, sequence
