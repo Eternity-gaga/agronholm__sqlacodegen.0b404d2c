@@ -83,7 +83,6 @@ class LiteralImport:
 @dataclass
 class Base:
     """Representation of MetaData for Tables, respectively Base for classes"""
-
     literal_imports: list[LiteralImport]
     declarations: list[str]
     metadata_ref: str
@@ -1356,101 +1355,25 @@ class DataclassGenerator(DeclarativeGenerator):
 
 
 class SQLModelGenerator(DeclarativeGenerator):
-    def __init__(
-        self,
-        metadata: MetaData,
-        bind: Connection | Engine,
-        options: Sequence[str],
-        *,
-        indentation: str = "    ",
-        base_class_name: str = "SQLModel",
-    ):
-        super().__init__(
-            metadata,
-            bind,
-            options,
-            indentation=indentation,
-            base_class_name=base_class_name,
-        )
 
-    @property
-    def views_supported(self) -> bool:
-        return False
+    def render_relationship(self, relationship: RelationshipAttribute) -> str:
+        rendered = super().render_relationship(relationship).partition(" = ")[2]
+        args = self.render_relationship_args(rendered)
+        kwargs: dict[str, Any] = {}
+        annotation = repr(relationship.target.name)
 
-    def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
-        self.add_import(Column)
-        return render_callable("Column", *args, kwargs=kwargs)
-
-    def generate_base(self) -> None:
-        self.base = Base(
-            literal_imports=[],
-            declarations=[],
-            metadata_ref="",
-        )
-
-    def collect_imports(self, models: Iterable[Model]) -> None:
-        super(DeclarativeGenerator, self).collect_imports(models)
-        if any(isinstance(model, ModelClass) for model in models):
-            self.remove_literal_import("sqlalchemy", "MetaData")
-            self.add_literal_import("sqlmodel", "SQLModel")
-            self.add_literal_import("sqlmodel", "Field")
-
-    def collect_imports_for_model(self, model: Model) -> None:
-        super(DeclarativeGenerator, self).collect_imports_for_model(model)
-        if isinstance(model, ModelClass):
-            for column_attr in model.columns:
-                if column_attr.column.nullable:
-                    self.add_literal_import("typing", "Optional")
-                    break
-
-            if model.relationships:
-                self.add_literal_import("sqlmodel", "Relationship")
-
-            for relationship_attr in model.relationships:
-                if relationship_attr.type in (
-                    RelationshipType.ONE_TO_MANY,
-                    RelationshipType.MANY_TO_MANY,
-                ):
-                    self.add_literal_import("typing", "List")
-
-    def collect_imports_for_column(self, column: Column[Any]) -> None:
-        super().collect_imports_for_column(column)
-        try:
-            python_type = column.type.python_type
-        except NotImplementedError:
-            self.add_literal_import("typing", "Any")
+        if relationship.type in (
+            RelationshipType.ONE_TO_MANY,
+            RelationshipType.MANY_TO_MANY,
+        ):
+            self.add_literal_import("typing", "List")
+            annotation = f"List[{annotation}]"
         else:
-            self.add_import(python_type)
+            self.add_literal_import("typing", "Optional")
+            annotation = f"Optional[{annotation}]"
 
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations: list[str] = []
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
-        return "\n".join(declarations)
-
-    def render_class_declaration(self, model: ModelClass) -> str:
-        if model.parent_class:
-            parent = model.parent_class.name
-        else:
-            parent = self.base_class_name
-
-        superclass_part = f"({parent}, table=True)"
-        return f"class {model.name}{superclass_part}:"
-
-    def render_class_variables(self, model: ModelClass) -> str:
-        variables = []
-
-        if model.table.name != model.name.lower():
-            variables.append(f"__tablename__ = {model.table.name!r}")
-
-        # Render constraints and indexes as __table_args__
-        table_args = self.render_table_args(model.table)
-        if table_args:
-            variables.append(f"__table_args__ = {table_args}")
-
-        return "\n".join(variables)
+        rendered_field = render_callable("Relationship", *args, kwargs=kwargs)
+        return f"{relationship.name}: {annotation} = {rendered_field}"
 
     def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
         column = column_attr.column
@@ -1473,25 +1396,22 @@ class SQLModelGenerator(DeclarativeGenerator):
         kwargs["sa_column"] = f"{rendered_column}"
         rendered_field = render_callable("Field", kwargs=kwargs)
         return f"{column_attr.name}: {python_type_name} = {rendered_field}"
-
-    def render_relationship(self, relationship: RelationshipAttribute) -> str:
-        rendered = super().render_relationship(relationship).partition(" = ")[2]
-        args = self.render_relationship_args(rendered)
-        kwargs: dict[str, Any] = {}
-        annotation = repr(relationship.target.name)
-
-        if relationship.type in (
-            RelationshipType.ONE_TO_MANY,
-            RelationshipType.MANY_TO_MANY,
-        ):
-            self.add_literal_import("typing", "List")
-            annotation = f"List[{annotation}]"
-        else:
-            self.add_literal_import("typing", "Optional")
-            annotation = f"Optional[{annotation}]"
-
-        rendered_field = render_callable("Relationship", *args, kwargs=kwargs)
-        return f"{relationship.name}: {annotation} = {rendered_field}"
+    def __init__(
+        self,
+        metadata: MetaData,
+        bind: Connection | Engine,
+        options: Sequence[str],
+        *,
+        indentation: str = "    ",
+        base_class_name: str = "SQLModel",
+    ):
+        super().__init__(
+            metadata,
+            bind,
+            options,
+            indentation=indentation,
+            base_class_name=base_class_name,
+        )
 
     def render_relationship_args(self, arguments: str) -> list[str]:
         argument_list = arguments.split(",")
@@ -1507,3 +1427,82 @@ class SQLModelGenerator(DeclarativeGenerator):
                 rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
         return rendered_args
+
+    def collect_imports_for_model(self, model: Model) -> None:
+        super(DeclarativeGenerator, self).collect_imports_for_model(model)
+        if isinstance(model, ModelClass):
+            for column_attr in model.columns:
+                if column_attr.column.nullable:
+                    self.add_literal_import("typing", "Optional")
+                    break
+
+            if model.relationships:
+                self.add_literal_import("sqlmodel", "Relationship")
+
+            for relationship_attr in model.relationships:
+                if relationship_attr.type in (
+                    RelationshipType.ONE_TO_MANY,
+                    RelationshipType.MANY_TO_MANY,
+                ):
+                    self.add_literal_import("typing", "List")
+
+    def render_class_declaration(self, model: ModelClass) -> str:
+        if model.parent_class:
+            parent = model.parent_class.name
+        else:
+            parent = self.base_class_name
+
+        superclass_part = f"({parent}, table=True)"
+        return f"class {model.name}{superclass_part}:"
+
+    def collect_imports_for_column(self, column: Column[Any]) -> None:
+        super().collect_imports_for_column(column)
+        try:
+            python_type = column.type.python_type
+        except NotImplementedError:
+            self.add_literal_import("typing", "Any")
+        else:
+            self.add_import(python_type)
+
+    def render_module_variables(self, models: list[Model]) -> str:
+        declarations: list[str] = []
+        if any(not isinstance(model, ModelClass) for model in models):
+            if self.base.table_metadata_declaration is not None:
+                declarations.append(self.base.table_metadata_declaration)
+
+        return "\n".join(declarations)
+
+    def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
+        self.add_import(Column)
+        return render_callable("Column", *args, kwargs=kwargs)
+
+    def render_class_variables(self, model: ModelClass) -> str:
+        variables = []
+
+        if model.table.name != model.name.lower():
+            variables.append(f"__tablename__ = {model.table.name!r}")
+
+        # Render constraints and indexes as __table_args__
+        table_args = self.render_table_args(model.table)
+        if table_args:
+            variables.append(f"__table_args__ = {table_args}")
+
+        return "\n".join(variables)
+
+    def generate_base(self) -> None:
+        self.base = Base(
+            literal_imports=[],
+            declarations=[],
+            metadata_ref="",
+        )
+
+    @property
+    def views_supported(self) -> bool:
+        return False
+
+    def collect_imports(self, models: Iterable[Model]) -> None:
+        super(DeclarativeGenerator, self).collect_imports(models)
+        if any(isinstance(model, ModelClass) for model in models):
+            self.remove_literal_import("sqlalchemy", "MetaData")
+            self.add_literal_import("sqlmodel", "SQLModel")
+            self.add_literal_import("sqlmodel", "Field")
