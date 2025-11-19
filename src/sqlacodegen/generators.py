@@ -1355,7 +1355,7 @@ class DataclassGenerator(DeclarativeGenerator):
         )
 
 
-class SQLModelGenerator(DeclarativeGenerator):
+class SQLModelGenerator():
     def __init__(
         self,
         metadata: MetaData,
@@ -1424,9 +1424,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_module_variables(self, models: list[Model]) -> str:
         declarations: list[str] = []
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
 
         return "\n".join(declarations)
 
