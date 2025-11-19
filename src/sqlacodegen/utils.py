@@ -145,12 +145,8 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
         return False
 
 
-def render_callable(
-    name: str,
-    *args: object,
-    kwargs: Mapping[str, object] | None = None,
-    indentation: str = "",
-) -> str:
+def render_callable(name: str, *args: object, kwargs: (Mapping[str, object] |
+    None)=None, indentation: str='') ->str:
     """
     Render a function call.
 
@@ -161,19 +157,18 @@ def render_callable(
         this value used as the indentation
 
     """
+    arg_strs = [str(arg) for arg in args]
+    
     if kwargs:
-        args += tuple(f"{key}={value}" for key, value in kwargs.items())
-
+        kwarg_strs = [f"{k}={v}" for k, v in kwargs.items()]
+        arg_strs.extend(kwarg_strs)
+    
     if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
+        args_joined = (',\n' + indentation).join(arg_strs)
+        return f"{name}(\n{indentation}{args_joined}\n)"
     else:
-        prefix = suffix = ""
-        delimiter = ", "
-
-    rendered_args = delimiter.join(str(arg) for arg in args)
-    return f"{name}({prefix}{rendered_args}{suffix})"
+        args_joined = ', '.join(arg_strs)
+        return f"{name}({args_joined})"
 
 
 def qualified_table_name(table: Table) -> str:
