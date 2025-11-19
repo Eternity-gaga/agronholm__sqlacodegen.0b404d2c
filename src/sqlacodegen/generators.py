@@ -853,7 +853,7 @@ class DeclarativeGenerator(TablesGenerator):
         association_tables: list[Model],
     ) -> list[RelationshipAttribute]:
         relationships: list[RelationshipAttribute] = []
-        reverse_relationship: RelationshipAttribute | None
+        reverse_relationship: None | RelationshipAttribute
 
         # Add many-to-one (and one-to-many) relationships
         pk_column_names = {col.name for col in source.table.primary_key.columns}
@@ -973,8 +973,8 @@ class DeclarativeGenerator(TablesGenerator):
 
                     for relationship, reverse in zip(both_relationships, reverse_flags):
                         if (
-                            not relationship.association_table
-                            or not relationship.constraint
+                            not relationship.constraint
+                            or not relationship.association_table
                         ):
                             continue
 
