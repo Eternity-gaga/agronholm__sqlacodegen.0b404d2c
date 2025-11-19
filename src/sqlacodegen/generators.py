@@ -1442,9 +1442,6 @@ class SQLModelGenerator(DeclarativeGenerator):
     def render_class_variables(self, model: ModelClass) -> str:
         variables = []
 
-        if model.table.name != model.name.lower():
-            variables.append(f"__tablename__ = {model.table.name!r}")
-
         # Render constraints and indexes as __table_args__
         table_args = self.render_table_args(model.table)
         if table_args:
