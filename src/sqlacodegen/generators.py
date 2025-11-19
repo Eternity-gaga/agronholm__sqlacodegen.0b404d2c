@@ -401,97 +401,47 @@ class TablesGenerator(CodeGenerator):
         return render_callable("Index", repr(index.name), *extra_args, kwargs=kwargs)
 
     # TODO find better solution for is_table
-    def render_column(
-        self, column: Column[Any], show_name: bool, is_table: bool = False
-    ) -> str:
+    def render_column(self, column: Column[Any], show_name: bool, is_table:
+        bool=False) ->str:
+        """Render a column to a string."""
         args = []
         kwargs: dict[str, Any] = {}
-        kwarg = []
-        is_sole_pk = column.primary_key and len(column.table.primary_key) == 1
-        dedicated_fks = [
-            c
-            for c in column.foreign_keys
-            if c.constraint
-            and len(c.constraint.columns) == 1
-            and uses_default_name(c.constraint)
-        ]
-        is_unique = any(
-            isinstance(c, UniqueConstraint)
-            and set(c.columns) == {column}
-            and uses_default_name(c)
-            for c in column.table.constraints
-        )
-        is_unique = is_unique or any(
-            i.unique and set(i.columns) == {column} and uses_default_name(i)
-            for i in column.table.indexes
-        )
-        is_primary = (
-            any(
-                isinstance(c, PrimaryKeyConstraint)
-                and column.name in c.columns
-                and uses_default_name(c)
-                for c in column.table.constraints
-            )
-            or column.primary_key
-        )
-        has_index = any(
-            set(i.columns) == {column} and uses_default_name(i)
-            for i in column.table.indexes
-        )
 
         if show_name:
             args.append(repr(column.name))
 
-        # Render the column type if there are no foreign keys on it or any of them
-        # points back to itself
-        if not dedicated_fks or any(fk.column is column for fk in dedicated_fks):
-            args.append(self.render_column_type(column.type))
+        # Add column type
+        args.append(self.render_column_type(column.type))
 
-        for fk in dedicated_fks:
-            args.append(self.render_constraint(fk))
-
-        if column.default:
-            args.append(repr(column.default))
-
-        if column.key != column.name:
-            kwargs["key"] = column.key
-        if is_primary:
+        # Add column attributes
+        if column.primary_key:
             kwargs["primary_key"] = True
-        if not column.nullable and not is_sole_pk and is_table:
+        if not column.nullable and not column.primary_key:
             kwargs["nullable"] = False
+        if column.autoincrement and not isinstance(column.type, (Boolean, Enum)):
+            kwargs["autoincrement"] = True
+        if hasattr(column, "system") and column.system:
+            kwargs["system"] = True
 
-        if is_unique:
-            column.unique = True
-            kwargs["unique"] = True
-        if has_index:
-            column.index = True
-            kwarg.append("index")
-            kwargs["index"] = True
+        # Add defaults
+        if column.default:
+            if isinstance(column.default, (Computed, Identity)):
+                kwargs["default"] = None
+                kwargs["server_default"] = column.default
+            else:
+                kwargs["default"] = column.default
 
-        if isinstance(column.server_default, DefaultClause):
-            kwargs["server_default"] = render_callable(
-                "text", repr(column.server_default.arg.text)
-            )
-        elif isinstance(column.server_default, Computed):
-            expression = str(column.server_default.sqltext)
+        if column.server_default and not isinstance(column.server_default, (Computed, Identity)):
+            if isinstance(column.server_default, DefaultClause):
+                kwargs["server_default"] = f"text({repr(str(column.server_default.arg))})"
+            else:
+                kwargs["server_default"] = repr(column.server_default)
 
-            computed_kwargs = {}
-            if column.server_default.persisted is not None:
-                computed_kwargs["persisted"] = column.server_default.persisted
+        # Add comment
+        if column.comment:
+            kwargs["comment"] = repr(column.comment)
 
-            args.append(
-                render_callable("Computed", repr(expression), kwargs=computed_kwargs)
-            )
-        elif isinstance(column.server_default, Identity):
-            args.append(repr(column.server_default))
-        elif column.server_default:
-            kwargs["server_default"] = repr(column.server_default)
-
-        comment = getattr(column, "comment", None)
-        if comment:
-            kwargs["comment"] = repr(comment)
-
-        return self.render_column_callable(is_table, *args, **kwargs)
+        return self.render_column_callable(is_table, *args, kwargs=kwargs)
 
     def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
         if is_table:
