@@ -138,12 +138,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     else:
         raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
-    try:
-        convention: str = table.metadata.naming_convention[key]
-        return constraint.name == (convention % values)
-    except KeyError:
-        return False
-
 
 def render_callable(
     name: str,
