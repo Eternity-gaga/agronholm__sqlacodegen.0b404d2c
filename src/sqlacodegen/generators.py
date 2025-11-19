@@ -506,7 +506,6 @@ class TablesGenerator(CodeGenerator):
         sig = inspect.signature(coltype.__class__.__init__)
         defaults = {param.name: param.default for param in sig.parameters.values()}
         missing = object()
-        use_kwargs = False
         for param in list(sig.parameters.values())[1:]:
             # Remove annoyances like _warn_on_bytestring
             if param.name.startswith("_"):
@@ -514,8 +513,6 @@ class TablesGenerator(CodeGenerator):
             elif param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
                 use_kwargs = True
                 continue
-
-            value = getattr(coltype, param.name, missing)
             default = defaults.get(param.name, missing)
             if value is missing or value == default:
                 use_kwargs = True
@@ -533,7 +530,6 @@ class TablesGenerator(CodeGenerator):
             None,
         )
         if vararg and hasattr(coltype, vararg):
-            varargs_repr = [repr(arg) for arg in getattr(coltype, vararg)]
             args.extend(varargs_repr)
 
         # These arguments cannot be autodetected from the Enum initializer
