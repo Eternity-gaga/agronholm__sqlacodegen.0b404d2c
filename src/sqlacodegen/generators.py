@@ -155,25 +155,6 @@ class TablesGenerator(CodeGenerator):
 
         sections: list[str] = []
 
-        # Remove unwanted elements from the metadata
-        for table in list(self.metadata.tables.values()):
-            if self.should_ignore_table(table):
-                self.metadata.remove(table)
-                continue
-
-            if "noindexes" in self.options:
-                table.indexes.clear()
-
-            if "noconstraints" in self.options:
-                table.constraints.clear()
-
-            if "nocomments" in self.options:
-                table.comment = None
-
-            for column in table.columns:
-                if "nocomments" in self.options:
-                    column.comment = None
-
         # Use information from column constraints to figure out the intended column
         # types
         for table in self.metadata.tables.values():
