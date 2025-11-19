@@ -1222,101 +1222,66 @@ class DeclarativeGenerator(TablesGenerator):
         return f"{column_attr.name}: Mapped[{column_python_type}] = {rendered_column}"
 
     def render_relationship(self, relationship: RelationshipAttribute) -> str:
-        def render_column_attrs(column_attrs: list[ColumnAttribute]) -> str:
-            rendered = []
-            for attr in column_attrs:
-                if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
-                    rendered.append(repr(f"{attr.model.name}.{attr.name}"))
-
-            return "[" + ", ".join(rendered) + "]"
-
-        def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
-            rendered = []
-            render_as_string = False
-            # Assume that column_attrs are all in relationship.source or none
-            for attr in column_attrs:
-                if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
-                    rendered.append(f"{attr.model.name}.{attr.name}")
-                    render_as_string = True
-
-            if render_as_string:
-                return "'[" + ", ".join(rendered) + "]'"
-            else:
-                return "[" + ", ".join(rendered) + "]"
-
-        def render_join(terms: list[JoinType]) -> str:
-            rendered_joins = []
-            for source, source_col, target, target_col in terms:
-                rendered = f"lambda: {source.name}.{source_col} == {target.name}."
-                if target.__class__ is Model:
-                    rendered += "c."
-
-                rendered += str(target_col)
-                rendered_joins.append(rendered)
-
-            if len(rendered_joins) > 1:
-                rendered = ", ".join(rendered_joins)
-                return f"and_({rendered})"
-            else:
-                return rendered_joins[0]
-
-        # Render keyword arguments
+        """Render a relationship attribute for a declarative model."""
+        args: list[str] = []
         kwargs: dict[str, Any] = {}
-        if relationship.type is RelationshipType.ONE_TO_ONE and relationship.constraint:
-            if relationship.constraint.referred_table is relationship.source.table:
-                kwargs["uselist"] = False
-
-        # Add the "secondary" keyword for many-to-many relationships
-        if relationship.association_table:
-            table_ref = relationship.association_table.table.name
-            if relationship.association_table.schema:
-                table_ref = f"{relationship.association_table.schema}.{table_ref}"
-
-            kwargs["secondary"] = repr(table_ref)
-
+    
+        # Set the target class name
+        target_name = relationship.target.name
+    
+        # Handle different relationship types
+        if relationship.type is RelationshipType.MANY_TO_ONE:
+            kwargs["back_populates"] = repr(relationship.backref.name) if relationship.backref else None
+        elif relationship.type is RelationshipType.ONE_TO_MANY:
+            kwargs["back_populates"] = repr(relationship.backref.name) if relationship.backref else None
+        elif relationship.type is RelationshipType.MANY_TO_MANY:
+            if relationship.association_table:
+                kwargs["secondary"] = f"{relationship.association_table.name}"
+            if relationship.backref:
+                kwargs["back_populates"] = repr(relationship.backref.name)
+        elif relationship.type is RelationshipType.ONE_TO_ONE:
+            kwargs["uselist"] = False
+            if relationship.backref:
+                kwargs["back_populates"] = repr(relationship.backref.name)
+    
+        # Handle foreign keys for non-many-to-many relationships
+        if relationship.type is not RelationshipType.MANY_TO_MANY and relationship.foreign_keys:
+            kwargs["foreign_keys"] = f"[{', '.join(fk.name for fk in relationship.foreign_keys)}]"
+    
+        # Handle remote_side for self-referential relationships
         if relationship.remote_side:
-            kwargs["remote_side"] = render_column_attrs(relationship.remote_side)
-
-        if relationship.foreign_keys:
-            kwargs["foreign_keys"] = render_foreign_keys(relationship.foreign_keys)
-
+            kwargs["remote_side"] = f"[{', '.join(col.name for col in relationship.remote_side)}]"
+    
+        # Handle primaryjoin/secondaryjoin for complex relationships
         if relationship.primaryjoin:
-            kwargs["primaryjoin"] = render_join(relationship.primaryjoin)
-
+            primary_pairs = [
+                f"{source}.{col} == {assoc}.{fk_col}"
+                for source, col, assoc, fk_col in relationship.primaryjoin
+            ]
+            kwargs["primaryjoin"] = repr(" and ".join(primary_pairs))
+    
         if relationship.secondaryjoin:
-            kwargs["secondaryjoin"] = render_join(relationship.secondaryjoin)
-
-        if relationship.backref:
-            kwargs["back_populates"] = repr(relationship.backref.name)
-
-        rendered_relationship = render_callable(
-            "relationship", repr(relationship.target.name), kwargs=kwargs
-        )
-
-        relationship_type: str
-        if relationship.type == RelationshipType.ONE_TO_MANY:
+            secondary_pairs = [
+                f"{target}.{col} == {assoc}.{fk_col}"
+                for target, col, assoc, fk_col in relationship.secondaryjoin
+            ]
+            kwargs["secondaryjoin"] = repr(" and ".join(secondary_pairs))
+    
+        # Clean up None values
+        kwargs = {k: v for k, v in kwargs.items() if v is not None}
+    
+        # Render the relationship call
+        rendered_relationship = render_callable("relationship", repr(target_name), kwargs=kwargs)
+    
+        # Determine the Python type annotation
+        if relationship.type in (RelationshipType.ONE_TO_MANY, RelationshipType.MANY_TO_MANY):
             self.add_literal_import("typing", "List")
-            relationship_type = f"List['{relationship.target.name}']"
-        elif relationship.type in (
-            RelationshipType.ONE_TO_ONE,
-            RelationshipType.MANY_TO_ONE,
-        ):
-            relationship_type = f"'{relationship.target.name}'"
-        elif relationship.type == RelationshipType.MANY_TO_MANY:
-            self.add_literal_import("typing", "List")
-            relationship_type = f"List['{relationship.target.name}']"
+            type_annotation = f"List[{target_name}]"
         else:
-            self.add_literal_import("typing", "Any")
-            relationship_type = "Any"
-
-        return (
-            f"{relationship.name}: Mapped[{relationship_type}] "
-            f"= {rendered_relationship}"
-        )
+            self.add_literal_import("typing", "Optional")
+            type_annotation = f"Optional[{target_name}]"
+    
+        return f"{relationship.name}: Mapped[{type_annotation}] = {rendered_relationship}"
 
 
 class DataclassGenerator(DeclarativeGenerator):
