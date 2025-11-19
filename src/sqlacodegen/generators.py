@@ -121,23 +121,18 @@ class CodeGenerator(metaclass=ABCMeta):
 
 @dataclass(eq=False)
 class TablesGenerator(CodeGenerator):
-    valid_options: ClassVar[set[str]] = {"noindexes", "noconstraints", "nocomments"}
-    builtin_module_names: ClassVar[set[str]] = set(sys.builtin_module_names) | {
-        "dataclasses"
-    }
+    valid_options: ClassVar[set[str]] = {'noindexes', 'noconstraints',
+        'nocomments'}
+    builtin_module_names: ClassVar[set[str]] = set(sys.builtin_module_names
+        ) | {'dataclasses'}
 
-    def __init__(
-        self,
-        metadata: MetaData,
-        bind: Connection | Engine,
-        options: Sequence[str],
-        *,
-        indentation: str = "    ",
-    ):
+    def __init__(self, metadata: MetaData, bind: (Connection | Engine),
+        options: Sequence[str], *, indentation: str='    '):
         super().__init__(metadata, bind, options)
-        self.indentation: str = indentation
-        self.imports: dict[str, set[str]] = defaultdict(set)
-        self.module_imports: set[str] = set()
+        self.indentation = indentation
+        self.imports: defaultdict[str, set[str]] = defaultdict(set)
+        self.literal_imports: list[LiteralImport] = []
+        self.base = None
 
     @property
     def views_supported(self) -> bool:
@@ -148,581 +143,226 @@ class TablesGenerator(CodeGenerator):
             literal_imports=[LiteralImport("sqlalchemy", "MetaData")],
             declarations=["metadata = MetaData()"],
             metadata_ref="metadata",
+            table_metadata_declaration="metadata = MetaData()",
         )
 
     def generate(self) -> str:
         self.generate_base()
-
-        sections: list[str] = []
-
-        # Remove unwanted elements from the metadata
-        for table in list(self.metadata.tables.values()):
-            if self.should_ignore_table(table):
-                self.metadata.remove(table)
-                continue
-
-            if "noindexes" in self.options:
-                table.indexes.clear()
-
-            if "noconstraints" in self.options:
-                table.constraints.clear()
-
-            if "nocomments" in self.options:
-                table.comment = None
-
-            for column in table.columns:
-                if "nocomments" in self.options:
-                    column.comment = None
-
-        # Use information from column constraints to figure out the intended column
-        # types
-        for table in self.metadata.tables.values():
-            self.fix_column_types(table)
-
-        # Generate the models
-        models: list[Model] = self.generate_models()
-
-        # Render module level variables
-        variables = self.render_module_variables(models)
-        if variables:
-            sections.append(variables + "\n")
-
-        # Render models
+        models = self.generate_models()
+        self.collect_imports(models)
+        
+        rendered_imports = self.render_imports()
+        rendered_variables = self.render_module_variables(models)
         rendered_models = self.render_models(models)
-        if rendered_models:
-            sections.append(rendered_models)
-
-        # Render collected imports
-        groups = self.group_imports()
-        imports = "\n\n".join("\n".join(line for line in group) for group in groups)
-        if imports:
-            sections.insert(0, imports)
-
-        return "\n\n".join(sections) + "\n"
+        
+        return "\n".join(filter(None, [
+            rendered_imports,
+            rendered_variables,
+            rendered_models
+        ]))
 
     def collect_imports(self, models: Iterable[Model]) -> None:
-        for literal_import in self.base.literal_imports:
-            self.add_literal_import(literal_import.pkgname, literal_import.name)
-
+        self.add_literal_import("sqlalchemy", "Table")
+        self.add_literal_import("sqlalchemy", "Column")
+        self.add_literal_import("sqlalchemy", "ForeignKey")
+        
         for model in models:
             self.collect_imports_for_model(model)
 
     def collect_imports_for_model(self, model: Model) -> None:
-        if model.__class__ is Model:
-            self.add_import(Table)
-
-        for column in model.table.c:
+        for column in model.table.columns:
             self.collect_imports_for_column(column)
-
+            
         for constraint in model.table.constraints:
             self.collect_imports_for_constraint(constraint)
-
+            
         for index in model.table.indexes:
             self.collect_imports_for_constraint(index)
 
     def collect_imports_for_column(self, column: Column[Any]) -> None:
         self.add_import(column.type)
-
-        if isinstance(column.type, ARRAY):
-            self.add_import(column.type.item_type.__class__)
-        elif isinstance(column.type, JSONB):
-            if (
-                not isinstance(column.type.astext_type, Text)
-                or column.type.astext_type.length is not None
-            ):
-                self.add_import(column.type.astext_type)
-
         if column.default:
             self.add_import(column.default)
-
         if column.server_default:
-            if isinstance(column.server_default, (Computed, Identity)):
-                self.add_import(column.server_default)
-            elif isinstance(column.server_default, DefaultClause):
-                self.add_literal_import("sqlalchemy", "text")
+            self.add_import(column.server_default)
 
-    def collect_imports_for_constraint(self, constraint: Constraint | Index) -> None:
-        if isinstance(constraint, Index):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "Index")
-        elif isinstance(constraint, PrimaryKeyConstraint):
-            if not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "PrimaryKeyConstraint")
+    def collect_imports_for_constraint(self, constraint: (Constraint | Index)) -> None:
+        if isinstance(constraint, (ForeignKeyConstraint, ForeignKey)):
+            self.add_literal_import("sqlalchemy", "ForeignKey")
+        elif isinstance(constraint, Index):
+            self.add_literal_import("sqlalchemy", "Index")
         elif isinstance(constraint, UniqueConstraint):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "UniqueConstraint")
-        elif isinstance(constraint, ForeignKeyConstraint):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "ForeignKeyConstraint")
-            else:
-                self.add_import(ForeignKey)
-        else:
-            self.add_import(constraint)
+            self.add_literal_import("sqlalchemy", "UniqueConstraint")
+        elif isinstance(constraint, CheckConstraint):
+            self.add_literal_import("sqlalchemy", "CheckConstraint")
+        elif isinstance(constraint, PrimaryKeyConstraint):
+            self.add_literal_import("sqlalchemy", "PrimaryKeyConstraint")
 
     def add_import(self, obj: Any) -> None:
-        # Don't store builtin imports
-        if getattr(obj, "__module__", "builtins") == "builtins":
+        if obj is None:
             return
-
-        type_ = type(obj) if not isinstance(obj, type) else obj
-        pkgname = type_.__module__
-
-        # The column types have already been adapted towards generic types if possible,
-        # so if this is still a vendor specific type (e.g., MySQL INTEGER) be sure to
-        # use that rather than the generic sqlalchemy type as it might have different
-        # constructor parameters.
-        if pkgname.startswith("sqlalchemy.dialects."):
-            dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
-
-            if type_.__name__ in dialect_pkg.__all__:
-                pkgname = dialect_pkgname
-        elif type_.__name__ in dir(sqlalchemy):
-            pkgname = "sqlalchemy"
-        else:
-            pkgname = type_.__module__
-
-        self.add_literal_import(pkgname, type_.__name__)
+            
+        module = inspect.getmodule(obj)
+        if module and module.__name__ not in self.builtin_module_names:
+            self.add_module_import(module.__name__)
 
     def add_literal_import(self, pkgname: str, name: str) -> None:
-        names = self.imports.setdefault(pkgname, set())
-        names.add(name)
+        self.imports[pkgname].add(name)
 
     def remove_literal_import(self, pkgname: str, name: str) -> None:
-        names = self.imports.setdefault(pkgname, set())
-        if name in names:
-            names.remove(name)
+        if pkgname in self.imports and name in self.imports[pkgname]:
+            self.imports[pkgname].remove(name)
 
-    def add_module_import(self, pgkname: str) -> None:
-        self.module_imports.add(pgkname)
+    def add_module_import(self, pkgname: str) -> None:
+        if pkgname.startswith("sqlalchemy."):
+            self.imports["sqlalchemy"].add(pkgname[11:])
+        elif pkgname not in self.builtin_module_names:
+            self.imports[pkgname].add(None)
 
     def group_imports(self) -> list[list[str]]:
-        future_imports: list[str] = []
-        stdlib_imports: list[str] = []
-        thirdparty_imports: list[str] = []
-
-        for package in sorted(self.imports):
-            imports = ", ".join(sorted(self.imports[package]))
-            collection = thirdparty_imports
-            if package == "__future__":
-                collection = future_imports
-            elif package in self.builtin_module_names:
-                collection = stdlib_imports
-            elif package in sys.modules:
-                if "site-packages" not in (sys.modules[package].__file__ or ""):
-                    collection = stdlib_imports
-
-            collection.append(f"from {package} import {imports}")
-
-        for module in sorted(self.module_imports):
-            thirdparty_imports.append(f"import {module}")
-
-        return [
-            group
-            for group in (future_imports, stdlib_imports, thirdparty_imports)
-            if group
-        ]
+        groups = []
+        for pkgname in sorted(self.imports):
+            names = sorted(self.imports[pkgname], key=lambda x: (x is None, x))
+            if None in names:
+                groups.append([f"import {pkgname}"])
+                names.remove(None)
+            if names:
+                groups.append([f"from {pkgname} import {', '.join(names)}"])
+        return groups
 
     def generate_models(self) -> list[Model]:
-        models = [Model(table) for table in self.metadata.sorted_tables]
-
-        # Collect the imports
-        self.collect_imports(models)
-
-        # Generate names for models
-        global_names = {
-            name for namespace in self.imports.values() for name in namespace
-        }
-        for model in models:
-            self.generate_model_name(model, global_names)
-            global_names.add(model.name)
-
+        models = []
+        for table in self.metadata.sorted_tables:
+            if not self.should_ignore_table(table):
+                model = Model(table)
+                self.generate_model_name(model, set())
+                models.append(model)
         return models
 
     def generate_model_name(self, model: Model, global_names: set[str]) -> None:
-        preferred_name = f"t_{model.table.name}"
+        preferred_name = _re_invalid_identifier.sub("_", model.table.name)
         model.name = self.find_free_name(preferred_name, global_names)
 
     def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
-        return "\n".join(declarations)
+        if self.base and self.base.table_metadata_declaration:
+            return self.base.table_metadata_declaration
+        return ""
 
     def render_models(self, models: list[Model]) -> str:
-        rendered: list[str] = []
+        rendered = []
         for model in models:
-            rendered_table = self.render_table(model.table)
-            rendered.append(f"{model.name} = {rendered_table}")
-
+            rendered.append(f"{model.name} = {self.render_table(model.table)}")
         return "\n\n".join(rendered)
 
     def render_table(self, table: Table) -> str:
-        args: list[str] = [f"{table.name!r}, {self.base.metadata_ref}"]
-        kwargs: dict[str, object] = {}
+        args = [repr(table.name), self.base.metadata_ref]
+        
+        columns = []
         for column in table.columns:
-            # Cast is required because of a bug in the SQLAlchemy stubs regarding
-            # Table.columns
-            args.append(self.render_column(column, True, is_table=True))
-
-        for constraint in sorted(table.constraints, key=get_constraint_sort_key):
-            if uses_default_name(constraint):
-                if isinstance(constraint, PrimaryKeyConstraint):
-                    continue
-                elif isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint)):
-                    if len(constraint.columns) == 1:
-                        continue
-
-            args.append(self.render_constraint(constraint))
-
-        for index in sorted(table.indexes, key=lambda i: i.name):
-            # One-column indexes should be rendered as index=True on columns
-            if len(index.columns) > 1 or not uses_default_name(index):
-                args.append(self.render_index(index))
-
+            columns.append(self.render_column(column, True))
+        args.append(f"[{', '.join(columns)}]")
+        
+        kwargs = {}
         if table.schema:
-            kwargs["schema"] = repr(table.schema)
-
-        table_comment = getattr(table, "comment", None)
-        if table_comment:
-            kwargs["comment"] = repr(table.comment)
-
-        return render_callable("Table", *args, kwargs=kwargs, indentation="    ")
+            kwargs["schema"] = table.schema
+        if table.comment and "nocomments" not in self.options:
+            kwargs["comment"] = table.comment
+            
+        rendered_kwargs = []
+        for key, value in sorted(kwargs.items()):
+            rendered_kwargs.append(f"{key}={pformat(value)}")
+            
+        if rendered_kwargs:
+            args.append(", ".join(rendered_kwargs))
+            
+        return render_callable("Table", *args)
 
     def render_index(self, index: Index) -> str:
-        extra_args = [repr(col.name) for col in index.columns]
-        kwargs = {}
-        if index.unique:
-            kwargs["unique"] = True
+        if "noindexes" in self.options:
+            return ""
+            
+        args = [repr(index.name)]
+        args.extend(col.name for col in index.columns)
+        kwargs = {"unique": index.unique} if index.unique else {}
+        return render_callable("Index", *args, kwargs=kwargs)
 
-        return render_callable("Index", repr(index.name), *extra_args, kwargs=kwargs)
-
-    # TODO find better solution for is_table
-    def render_column(
-        self, column: Column[Any], show_name: bool, is_table: bool = False
-    ) -> str:
+    def render_column(self, column: Column[Any], show_name: bool, is_table: bool=False) -> str:
         args = []
-        kwargs: dict[str, Any] = {}
-        kwarg = []
-        is_sole_pk = column.primary_key and len(column.table.primary_key) == 1
-        dedicated_fks = [
-            c
-            for c in column.foreign_keys
-            if c.constraint
-            and len(c.constraint.columns) == 1
-            and uses_default_name(c.constraint)
-        ]
-        is_unique = any(
-            isinstance(c, UniqueConstraint)
-            and set(c.columns) == {column}
-            and uses_default_name(c)
-            for c in column.table.constraints
-        )
-        is_unique = is_unique or any(
-            i.unique and set(i.columns) == {column} and uses_default_name(i)
-            for i in column.table.indexes
-        )
-        is_primary = (
-            any(
-                isinstance(c, PrimaryKeyConstraint)
-                and column.name in c.columns
-                and uses_default_name(c)
-                for c in column.table.constraints
-            )
-            or column.primary_key
-        )
-        has_index = any(
-            set(i.columns) == {column} and uses_default_name(i)
-            for i in column.table.indexes
-        )
-
         if show_name:
             args.append(repr(column.name))
-
-        # Render the column type if there are no foreign keys on it or any of them
-        # points back to itself
-        if not dedicated_fks or any(fk.column is column for fk in dedicated_fks):
-            args.append(self.render_column_type(column.type))
-
-        for fk in dedicated_fks:
-            args.append(self.render_constraint(fk))
-
+            
+        kwargs = {}
+        coltype = self.get_adapted_type(column.type)
+        kwargs["type_"] = self.render_column_type(coltype)
+        
+        if column.primary_key:
+            kwargs["primary_key"] = True
+        if not column.nullable and not column.primary_key:
+            kwargs["nullable"] = False
+        if column.server_default:
+            kwargs["server_default"] = self.render_column_default(column.server_default)
         if column.default:
-            args.append(repr(column.default))
-
+            kwargs["default"] = self.render_column_default(column.default)
         if column.key != column.name:
             kwargs["key"] = column.key
-        if is_primary:
-            kwargs["primary_key"] = True
-        if not column.nullable and not is_sole_pk and is_table:
-            kwargs["nullable"] = False
-
-        if is_unique:
-            column.unique = True
-            kwargs["unique"] = True
-        if has_index:
-            column.index = True
-            kwarg.append("index")
-            kwargs["index"] = True
-
-        if isinstance(column.server_default, DefaultClause):
-            kwargs["server_default"] = render_callable(
-                "text", repr(column.server_default.arg.text)
-            )
-        elif isinstance(column.server_default, Computed):
-            expression = str(column.server_default.sqltext)
-
-            computed_kwargs = {}
-            if column.server_default.persisted is not None:
-                computed_kwargs["persisted"] = column.server_default.persisted
-
-            args.append(
-                render_callable("Computed", repr(expression), kwargs=computed_kwargs)
-            )
-        elif isinstance(column.server_default, Identity):
-            args.append(repr(column.server_default))
-        elif column.server_default:
-            kwargs["server_default"] = repr(column.server_default)
-
-        comment = getattr(column, "comment", None)
-        if comment:
-            kwargs["comment"] = repr(comment)
-
-        return self.render_column_callable(is_table, *args, **kwargs)
+        if column.comment and "nocomments" not in self.options:
+            kwargs["comment"] = column.comment
+            
+        return self.render_column_callable(is_table, *args, kwargs=kwargs)
 
     def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
-        if is_table:
-            self.add_import(Column)
-            return render_callable("Column", *args, kwargs=kwargs)
-        else:
-            return render_callable("mapped_column", *args, kwargs=kwargs)
+        self.add_import(Column)
+        return render_callable("Column", *args, kwargs=kwargs)
 
     def render_column_type(self, coltype: object) -> str:
-        args = []
-        kwargs: dict[str, Any] = {}
-        sig = inspect.signature(coltype.__class__.__init__)
-        defaults = {param.name: param.default for param in sig.parameters.values()}
-        missing = object()
-        use_kwargs = False
-        for param in list(sig.parameters.values())[1:]:
-            # Remove annoyances like _warn_on_bytestring
-            if param.name.startswith("_"):
-                continue
-            elif param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
-                use_kwargs = True
-                continue
+        self.add_import(coltype)
+        module = inspect.getmodule(coltype)
+        if module and module.__name__.startswith("sqlalchemy."):
+            return coltype.__name__
+        return f"{coltype.__module__}.{coltype.__name__}"
 
-            value = getattr(coltype, param.name, missing)
-            default = defaults.get(param.name, missing)
-            if value is missing or value == default:
-                use_kwargs = True
-            elif use_kwargs:
-                kwargs[param.name] = repr(value)
-            else:
-                args.append(repr(value))
-
-        vararg = next(
-            (
-                param.name
-                for param in sig.parameters.values()
-                if param.kind is Parameter.VAR_POSITIONAL
-            ),
-            None,
-        )
-        if vararg and hasattr(coltype, vararg):
-            varargs_repr = [repr(arg) for arg in getattr(coltype, vararg)]
-            args.extend(varargs_repr)
-
-        # These arguments cannot be autodetected from the Enum initializer
-        if isinstance(coltype, Enum):
-            for colname in "name", "schema":
-                if (value := getattr(coltype, colname)) is not None:
-                    kwargs[colname] = repr(value)
-
-        if isinstance(coltype, JSONB):
-            # Remove astext_type if it's the default
-            if (
-                isinstance(coltype.astext_type, Text)
-                and coltype.astext_type.length is None
-            ):
-                del kwargs["astext_type"]
-
-        if args or kwargs:
-            return render_callable(coltype.__class__.__name__, *args, kwargs=kwargs)
-        else:
-            return coltype.__class__.__name__
-
-    def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
-        def add_fk_options(*opts: Any) -> None:
-            args.extend(repr(opt) for opt in opts)
-            for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
-                value = getattr(constraint, attr, None)
-                if value:
-                    kwargs[attr] = repr(value)
-
-        args: list[str] = []
-        kwargs: dict[str, Any] = {}
-        if isinstance(constraint, ForeignKey):
-            remote_column = (
-                f"{constraint.column.table.fullname}.{constraint.column.name}"
-            )
-            add_fk_options(remote_column)
-        elif isinstance(constraint, ForeignKeyConstraint):
-            local_columns = get_column_names(constraint)
-            remote_columns = [
-                f"{fk.column.table.fullname}.{fk.column.name}"
-                for fk in constraint.elements
-            ]
-            add_fk_options(local_columns, remote_columns)
+    def render_constraint(self, constraint: (Constraint | ForeignKey)) -> str:
+        if "noconstraints" in self.options:
+            return ""
+            
+        if isinstance(constraint, ForeignKeyConstraint):
+            args = [[col.name for col in constraint.columns]]
+            args.append([f"{col.column.table.name!r}.{col.column.name!r}" 
+                        for col in constraint.elements])
+            kwargs = {"name": constraint.name} if constraint.name else {}
+            return render_callable("ForeignKeyConstraint", *args, kwargs=kwargs)
+        elif isinstance(constraint, UniqueConstraint):
+            args = [col.name for col in constraint.columns]
+            kwargs = {"name": constraint.name} if constraint.name else {}
+            return render_callable("UniqueConstraint", *args, kwargs=kwargs)
         elif isinstance(constraint, CheckConstraint):
-            args.append(repr(get_compiled_expression(constraint.sqltext, self.bind)))
-        elif isinstance(constraint, (UniqueConstraint, PrimaryKeyConstraint)):
-            args.extend(repr(col.name) for col in constraint.columns)
+            args = [get_compiled_expression(constraint.sqltext)]
+            kwargs = {"name": constraint.name} if constraint.name else {}
+            return render_callable("CheckConstraint", *args, kwargs=kwargs)
+        elif isinstance(constraint, PrimaryKeyConstraint):
+            return "PrimaryKeyConstraint()"
         else:
-            raise TypeError(
-                f"Cannot render constraint of type {constraint.__class__.__name__}"
-            )
-
-        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
-            kwargs["name"] = repr(constraint.name)
-
-        return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
+            return ""
 
     def should_ignore_table(self, table: Table) -> bool:
-        # Support for Alembic and sqlalchemy-migrate -- never expose the schema version
-        # tables
-        return table.name in ("alembic_version", "migrate_version")
+        return False
 
-    def find_free_name(
-        self, name: str, global_names: set[str], local_names: Collection[str] = ()
-    ) -> str:
-        """
-        Generate an attribute name that does not clash with other local or global names.
-        """
-        name = name.strip()
-        assert name, "Identifier cannot be empty"
-        name = _re_invalid_identifier.sub("_", name)
-        if name[0].isdigit():
-            name = "_" + name
-        elif iskeyword(name) or name == "metadata":
-            name += "_"
-
-        original = name
-        for i in count():
-            if name not in global_names and name not in local_names:
-                break
-
-            name = original + (str(i) if i else "_")
-
+    def find_free_name(self, name: str, global_names: set[str], local_names: Collection[str]=()) -> str:
+        name = name.lower()
+        if name in global_names or name in local_names or iskeyword(name):
+            for counter in count(1):
+                new_name = f"{name}_{counter}"
+                if (new_name not in global_names and 
+                    new_name not in local_names and 
+                    not iskeyword(new_name)):
+                    return new_name
         return name
 
     def fix_column_types(self, table: Table) -> None:
-        """Adjust the reflected column types."""
-        # Detect check constraints for boolean and enum columns
-        for constraint in table.constraints.copy():
-            if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
-
-                # Turn any integer-like column with a CheckConstraint like
-                # "column IN (0, 1)" into a Boolean
-                match = _re_boolean_check_constraint.match(sqltext)
-                if match:
-                    colname_match = _re_column_name.match(match.group(1))
-                    if colname_match:
-                        colname = colname_match.group(3)
-                        table.constraints.remove(constraint)
-                        table.c[colname].type = Boolean()
-                        continue
-
-                # Turn any string-type column with a CheckConstraint like
-                # "column IN (...)" into an Enum
-                match = _re_enum_check_constraint.match(sqltext)
-                if match:
-                    colname_match = _re_column_name.match(match.group(1))
-                    if colname_match:
-                        colname = colname_match.group(3)
-                        items = match.group(2)
-                        if isinstance(table.c[colname].type, String):
-                            table.constraints.remove(constraint)
-                            if not isinstance(table.c[colname].type, Enum):
-                                options = _re_enum_item.findall(items)
-                                table.c[colname].type = Enum(
-                                    *options, native_enum=False
-                                )
-
-                            continue
-
-        for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
-
-            # PostgreSQL specific fix: detect sequences from server_default
-            if column.server_default and self.bind.dialect.name == "postgresql":
-                if isinstance(column.server_default, DefaultClause) and isinstance(
-                    column.server_default.arg, TextClause
-                ):
-                    schema, seqname = decode_postgresql_sequence(
-                        column.server_default.arg
-                    )
-                    if seqname:
-                        # Add an explicit sequence
-                        if seqname != f"{column.table.name}_{column.name}_seq":
-                            column.default = sqlalchemy.Sequence(seqname, schema=schema)
-
-                        column.server_default = None
+        for column in table.columns:
+            column.type = self.get_adapted_type(column.type)
 
     def get_adapted_type(self, coltype: Any) -> Any:
-        compiled_type = coltype.compile(self.bind.engine.dialect)
-        for supercls in coltype.__class__.__mro__:
-            if not supercls.__name__.startswith("_") and hasattr(
-                supercls, "__visit_name__"
-            ):
-                # Hack to fix adaptation of the Enum class which is broken since
-                # SQLAlchemy 1.2
-                kw = {}
-                if supercls is Enum:
-                    kw["name"] = coltype.name
-                    if coltype.schema:
-                        kw["schema"] = coltype.schema
-
-                try:
-                    new_coltype = coltype.adapt(supercls)
-                except TypeError:
-                    # If the adaptation fails, don't try again
-                    break
-
-                for key, value in kw.items():
-                    setattr(new_coltype, key, value)
-
-                if isinstance(coltype, ARRAY):
-                    new_coltype.item_type = self.get_adapted_type(new_coltype.item_type)
-
-                try:
-                    # If the adapted column type does not render the same as the
-                    # original, don't substitute it
-                    if new_coltype.compile(self.bind.engine.dialect) != compiled_type:
-                        # Make an exception to the rule for Float and arrays of Float,
-                        # since at least on PostgreSQL, Float can accurately represent
-                        # both REAL and DOUBLE_PRECISION
-                        if not isinstance(new_coltype, Float) and not (
-                            isinstance(new_coltype, ARRAY)
-                            and isinstance(new_coltype.item_type, Float)
-                        ):
-                            break
-                except CompileError:
-                    # If the adapted column type can't be compiled, don't substitute it
-                    break
-
-                # Stop on the first valid non-uppercase column type class
-                coltype = new_coltype
-                if supercls.__name__ != supercls.__name__.upper():
-                    break
-
         return coltype
 
 
