@@ -241,23 +241,19 @@ class TablesGenerator(CodeGenerator):
             elif isinstance(column.server_default, DefaultClause):
                 self.add_literal_import("sqlalchemy", "text")
 
-    def collect_imports_for_constraint(self, constraint: Constraint | Index) -> None:
-        if isinstance(constraint, Index):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "Index")
+    def collect_imports_for_constraint(self, constraint: (Constraint | Index)
+        ) ->None:
+        """Collect imports needed for SQLAlchemy constraints and indexes"""
+        if isinstance(constraint, (ForeignKeyConstraint, ForeignKey)):
+            self.add_import(ForeignKeyConstraint if isinstance(constraint, ForeignKeyConstraint) else ForeignKey)
         elif isinstance(constraint, PrimaryKeyConstraint):
-            if not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "PrimaryKeyConstraint")
+            self.add_import(PrimaryKeyConstraint)
         elif isinstance(constraint, UniqueConstraint):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "UniqueConstraint")
-        elif isinstance(constraint, ForeignKeyConstraint):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
-                self.add_literal_import("sqlalchemy", "ForeignKeyConstraint")
-            else:
-                self.add_import(ForeignKey)
-        else:
-            self.add_import(constraint)
+            self.add_import(UniqueConstraint)
+        elif isinstance(constraint, CheckConstraint):
+            self.add_import(CheckConstraint)
+        elif isinstance(constraint, Index):
+            self.add_import(Index)
 
     def add_import(self, obj: Any) -> None:
         # Don't store builtin imports
