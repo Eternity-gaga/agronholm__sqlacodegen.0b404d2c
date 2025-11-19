@@ -83,7 +83,6 @@ class LiteralImport:
 @dataclass
 class Base:
     """Representation of MetaData for Tables, respectively Base for classes"""
-
     literal_imports: list[LiteralImport]
     declarations: list[str]
     metadata_ref: str
@@ -345,10 +344,6 @@ class TablesGenerator(CodeGenerator):
 
     def render_module_variables(self, models: list[Model]) -> str:
         declarations = self.base.declarations
-
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
 
         return "\n".join(declarations)
 
@@ -654,27 +649,6 @@ class TablesGenerator(CodeGenerator):
                                 )
 
                             continue
-
-        for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
-
-            # PostgreSQL specific fix: detect sequences from server_default
-            if column.server_default and self.bind.dialect.name == "postgresql":
-                if isinstance(column.server_default, DefaultClause) and isinstance(
-                    column.server_default.arg, TextClause
-                ):
-                    schema, seqname = decode_postgresql_sequence(
-                        column.server_default.arg
-                    )
-                    if seqname:
-                        # Add an explicit sequence
-                        if seqname != f"{column.table.name}_{column.name}_seq":
-                            column.default = sqlalchemy.Sequence(seqname, schema=schema)
-
-                        column.server_default = None
 
     def get_adapted_type(self, coltype: Any) -> Any:
         compiled_type = coltype.compile(self.bind.engine.dialect)
@@ -1444,9 +1418,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
         if model.table.name != model.name.lower():
             variables.append(f"__tablename__ = {model.table.name!r}")
-
-        # Render constraints and indexes as __table_args__
-        table_args = self.render_table_args(model.table)
         if table_args:
             variables.append(f"__table_args__ = {table_args}")
 
@@ -1495,8 +1466,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_relationship_args(self, arguments: str) -> list[str]:
         argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
