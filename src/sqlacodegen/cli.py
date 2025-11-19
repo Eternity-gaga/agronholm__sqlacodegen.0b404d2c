@@ -101,15 +101,3 @@ def main() -> None:
         metadata.reflect(
             engine, schema, (generator.views_supported and not args.noviews), tables
         )
-
-    # Open the target file (if given)
-    with ExitStack() as stack:
-        outfile: TextIO
-        if args.outfile:
-            outfile = open(args.outfile, "w", encoding="utf-8")
-            stack.enter_context(outfile)
-        else:
-            outfile = sys.stdout
-
-        # Write the generated model code to the specified file or standard output
-        outfile.write(generator.generate())

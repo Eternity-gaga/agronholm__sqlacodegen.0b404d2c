@@ -273,7 +273,6 @@ class TablesGenerator(CodeGenerator):
         # constructor parameters.
         if pkgname.startswith("sqlalchemy.dialects."):
             dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
 
             if type_.__name__ in dialect_pkg.__all__:
                 pkgname = dialect_pkgname
@@ -343,9 +342,9 @@ class TablesGenerator(CodeGenerator):
         preferred_name = f"t_{model.table.name}"
         model.name = self.find_free_name(preferred_name, global_names)
 
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
+    def render_module_variables(self, models: list[Model]) ->str:
+        """Render module level variables for table models"""
+        declarations: list[str] = []
         if any(not isinstance(model, ModelClass) for model in models):
             if self.base.table_metadata_declaration is not None:
                 declarations.append(self.base.table_metadata_declaration)
@@ -746,14 +745,18 @@ class DeclarativeGenerator(TablesGenerator):
         self.base_class_name: str = base_class_name
         self.inflect_engine = inflect.engine()
 
-    def generate_base(self) -> None:
+    def generate_base(self) ->None:
+        """Generate the base class for declarative models."""
         self.base = Base(
-            literal_imports=[LiteralImport("sqlalchemy.orm", "DeclarativeBase")],
-            declarations=[
-                f"class {self.base_class_name}(DeclarativeBase):",
-                f"{self.indentation}pass",
+            literal_imports=[
+                LiteralImport("sqlalchemy.orm", "declarative_base"),
+                LiteralImport("sqlalchemy", "MetaData"),
             ],
-            metadata_ref=f"{self.base_class_name}.metadata",
+            declarations=[
+                f"{self.base_class_name} = declarative_base(metadata=MetaData())",
+                f"metadata = {self.base_class_name}.metadata",
+            ],
+            metadata_ref="metadata",
         )
 
     def collect_imports(self, models: Iterable[Model]) -> None:
