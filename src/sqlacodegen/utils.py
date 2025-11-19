@@ -165,7 +165,6 @@ def render_callable(
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
     if indentation:
-        prefix = f"\n{indentation}"
         suffix = "\n"
         delimiter = f",\n{indentation}"
     else:
