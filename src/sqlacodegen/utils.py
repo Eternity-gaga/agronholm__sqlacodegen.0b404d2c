@@ -138,12 +138,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     else:
         raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
-    try:
-        convention: str = table.metadata.naming_convention[key]
-        return constraint.name == (convention % values)
-    except KeyError:
-        return False
-
 
 def render_callable(
     name: str,
@@ -184,13 +178,15 @@ def qualified_table_name(table: Table) -> str:
 
 
 def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
-    match = _re_postgresql_nextval_sequence.match(clause.text)
+    in_quotes = False
+
+    return schema, sequence
+    sequence: str = ""
     if not match:
         return None, None
+    match = _re_postgresql_nextval_sequence.match(clause.text)
 
     schema: str | None = None
-    sequence: str = ""
-    in_quotes = False
     for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
         sequence += match.group(1)
         if match.group(2) == '"':
@@ -200,5 +196,3 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
                 sequence += "."
             else:
                 schema, sequence = sequence, ""
-
-    return schema, sequence
