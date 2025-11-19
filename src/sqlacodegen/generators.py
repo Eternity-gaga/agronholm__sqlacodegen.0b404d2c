@@ -1206,12 +1206,6 @@ class DeclarativeGenerator(TablesGenerator):
         try:
             python_type = column.type.python_type
             python_type_name = python_type.__name__
-            if python_type.__module__ == "builtins":
-                column_python_type = python_type_name
-            else:
-                python_type_module = python_type.__module__
-                column_python_type = f"{python_type_module}.{python_type_name}"
-                self.add_module_import(python_type_module)
         except NotImplementedError:
             self.add_literal_import("typing", "Any")
             column_python_type = "Any"
