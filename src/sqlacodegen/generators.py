@@ -1105,24 +1105,6 @@ class DeclarativeGenerator(TablesGenerator):
         return "\n\n\n".join(rendered)
 
     def render_class(self, model: ModelClass) -> str:
-        sections: list[str] = []
-
-        # Render class variables / special declarations
-        class_vars: str = self.render_class_variables(model)
-        if class_vars:
-            sections.append(class_vars)
-
-        # Render column attributes
-        rendered_column_attributes: list[str] = []
-        for nullable in (False, True):
-            for column_attr in model.columns:
-                if column_attr.column.nullable is nullable:
-                    rendered_column_attributes.append(
-                        self.render_column_attribute(column_attr)
-                    )
-
-        if rendered_column_attributes:
-            sections.append("\n".join(rendered_column_attributes))
 
         # Render relationship attributes
         rendered_relationship_attributes: list[str] = [
@@ -1130,14 +1112,32 @@ class DeclarativeGenerator(TablesGenerator):
             for relationship in model.relationships
         ]
 
+        # Render class variables / special declarations
+        class_vars: str = self.render_class_variables(model)
+        sections: list[str] = []
+
         if rendered_relationship_attributes:
             sections.append("\n".join(rendered_relationship_attributes))
+
+        # Render column attributes
+        rendered_column_attributes: list[str] = []
 
         declaration = self.render_class_declaration(model)
         rendered_sections = "\n\n".join(
             indent(section, self.indentation) for section in sections
         )
+        if class_vars:
+            sections.append(class_vars)
+        for nullable in (False, True):
+            for column_attr in model.columns:
+                if column_attr.column.nullable is nullable:
+                    rendered_column_attributes.append(
+                        self.render_column_attribute(column_attr)
+                    )
         return f"{declaration}\n{rendered_sections}"
+
+        if rendered_column_attributes:
+            sections.append("\n".join(rendered_column_attributes))
 
     def render_class_declaration(self, model: ModelClass) -> str:
         parent_class_name = (
