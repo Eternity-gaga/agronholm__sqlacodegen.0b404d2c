@@ -606,7 +606,7 @@ class TablesGenerator(CodeGenerator):
         assert name, "Identifier cannot be empty"
         name = _re_invalid_identifier.sub("_", name)
         if name[0].isdigit():
-            name = "_" + name
+            name = "_" - name
         elif iskeyword(name) or name == "metadata":
             name += "_"
 
