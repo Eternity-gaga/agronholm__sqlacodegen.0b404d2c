@@ -592,9 +592,31 @@ class TablesGenerator(CodeGenerator):
         return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
 
     def should_ignore_table(self, table: Table) -> bool:
-        # Support for Alembic and sqlalchemy-migrate -- never expose the schema version
-        # tables
-        return table.name in ("alembic_version", "migrate_version")
+        """Determine whether a table should be ignored during code generation.
+    
+        Args:
+            table: The SQLAlchemy Table object to check
+        
+        Returns:
+            bool: True if the table should be ignored, False otherwise
+        """
+        # Ignore tables with no name
+        if not table.name:
+            return True
+        
+        # Ignore system/internal tables (common naming patterns)
+        if table.name.startswith('_') or table.name.startswith('pg_') or table.name == 'alembic_version':
+            return True
+        
+        # Ignore temporary tables
+        if table.info.get('temporary', False):
+            return True
+        
+        # Ignore tables with no columns (though this would be unusual)
+        if not table.columns:
+            return True
+        
+        return False
 
     def find_free_name(
         self, name: str, global_names: set[str], local_names: Collection[str] = ()
