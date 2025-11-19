@@ -346,10 +346,6 @@ class TablesGenerator(CodeGenerator):
     def render_module_variables(self, models: list[Model]) -> str:
         declarations = self.base.declarations
 
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
         return "\n".join(declarations)
 
     def render_models(self, models: list[Model]) -> str:
@@ -624,13 +620,11 @@ class TablesGenerator(CodeGenerator):
         # Detect check constraints for boolean and enum columns
         for constraint in table.constraints.copy():
             if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
 
                 # Turn any integer-like column with a CheckConstraint like
                 # "column IN (0, 1)" into a Boolean
                 match = _re_boolean_check_constraint.match(sqltext)
                 if match:
-                    colname_match = _re_column_name.match(match.group(1))
                     if colname_match:
                         colname = colname_match.group(3)
                         table.constraints.remove(constraint)
@@ -656,10 +650,6 @@ class TablesGenerator(CodeGenerator):
                             continue
 
         for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
 
             # PostgreSQL specific fix: detect sequences from server_default
             if column.server_default and self.bind.dialect.name == "postgresql":
@@ -1501,8 +1491,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
         rendered_args: list[str] = []
         for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
             if "uselist=False" in arg:
                 rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 

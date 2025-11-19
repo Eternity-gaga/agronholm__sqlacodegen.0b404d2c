@@ -13,7 +13,8 @@ class Model:
     name: str = field(init=False, default="")
 
     @property
-    def schema(self) -> str | None:
+    def schema(self) ->(str | None):
+        """TODO: Implement this function"""
         return self.table.schema
 
 
@@ -43,13 +44,18 @@ class RelationshipType(Enum):
 class ColumnAttribute:
     model: ModelClass
     column: Column[Any]
-    name: str = field(init=False, default="")
+    name: str = field(init=False, default='')
 
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(name={self.name!r}, type={self.column.type})"
+    def __repr__(self) ->str:
+        """TODO: Implement this function"""
+        return (
+            f"{self.__class__.__name__}(name={self.name!r}, "
+            f"column={self.column.name!r}, model={self.model.name!r})"
+        )
 
-    def __str__(self) -> str:
-        return self.name
+    def __str__(self) ->str:
+        """TODO: Implement this function"""
+        return self.name or self.column.name
 
 
 JoinType = tuple[Model, Union[ColumnAttribute, str], Model, Union[ColumnAttribute, str]]
