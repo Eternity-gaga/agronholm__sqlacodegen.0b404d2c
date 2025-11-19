@@ -1226,9 +1226,9 @@ class DeclarativeGenerator(TablesGenerator):
             rendered = []
             for attr in column_attrs:
                 if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
                     rendered.append(repr(f"{attr.model.name}.{attr.name}"))
+                else:
+                    rendered.append(attr.name)
 
             return "[" + ", ".join(rendered) + "]"
 
