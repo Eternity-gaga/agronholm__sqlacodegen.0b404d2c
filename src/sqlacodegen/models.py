@@ -13,7 +13,8 @@ class Model:
     name: str = field(init=False, default="")
 
     @property
-    def schema(self) -> str | None:
+    def schema(self) ->(str | None):
+        """TODO: Implement this function"""
         return self.table.schema
 
 
