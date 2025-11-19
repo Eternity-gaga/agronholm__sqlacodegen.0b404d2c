@@ -106,6 +106,8 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, PrimaryKeyConstraint):
         key = "pk"
     elif isinstance(constraint, ForeignKeyConstraint):
+        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
+    else:
         key = "fk"
         values.update(
             {
@@ -135,8 +137,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
                 ),
             }
         )
-    else:
-        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
     try:
         convention: str = table.metadata.naming_convention[key]
@@ -164,14 +164,6 @@ def render_callable(
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
-
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
 
@@ -183,22 +175,29 @@ def qualified_table_name(table: Table) -> str:
         return str(table.name)
 
 
-def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
-    match = _re_postgresql_nextval_sequence.match(clause.text)
+def decode_postgresql_sequence(clause: TextClause) ->tuple[str | None, str |
+    None]:
+    """TODO: Implement this function"""
+    text = str(clause)
+    match = _re_postgresql_nextval_sequence.search(text)
     if not match:
         return None, None
-
-    schema: str | None = None
-    sequence: str = ""
-    in_quotes = False
-    for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
-        sequence += match.group(1)
-        if match.group(2) == '"':
-            in_quotes = not in_quotes
-        elif match.group(2) == ".":
-            if in_quotes:
-                sequence += "."
-            else:
-                schema, sequence = sequence, ""
-
-    return schema, sequence
+    
+    sequence = match.group(1)
+    parts = []
+    remaining = sequence
+    while remaining:
+        match = _re_postgresql_sequence_delimiter.match(remaining)
+        if not match:
+            break
+        part = match.group(1)
+        if part:
+            parts.append(part)
+        remaining = remaining[match.end():]
+    
+    if len(parts) == 1:
+        return None, parts[0]
+    elif len(parts) == 2:
+        return parts[0], parts[1]
+    else:
+        return None, None
