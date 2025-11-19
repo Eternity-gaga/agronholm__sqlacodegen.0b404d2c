@@ -83,7 +83,6 @@ class LiteralImport:
 @dataclass
 class Base:
     """Representation of MetaData for Tables, respectively Base for classes"""
-
     literal_imports: list[LiteralImport]
     declarations: list[str]
     metadata_ref: str
@@ -654,27 +653,6 @@ class TablesGenerator(CodeGenerator):
                                 )
 
                             continue
-
-        for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
-
-            # PostgreSQL specific fix: detect sequences from server_default
-            if column.server_default and self.bind.dialect.name == "postgresql":
-                if isinstance(column.server_default, DefaultClause) and isinstance(
-                    column.server_default.arg, TextClause
-                ):
-                    schema, seqname = decode_postgresql_sequence(
-                        column.server_default.arg
-                    )
-                    if seqname:
-                        # Add an explicit sequence
-                        if seqname != f"{column.table.name}_{column.name}_seq":
-                            column.default = sqlalchemy.Sequence(seqname, schema=schema)
-
-                        column.server_default = None
 
     def get_adapted_type(self, coltype: Any) -> Any:
         compiled_type = coltype.compile(self.bind.engine.dialect)
