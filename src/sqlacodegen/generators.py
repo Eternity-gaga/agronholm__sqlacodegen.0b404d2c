@@ -1225,10 +1225,7 @@ class DeclarativeGenerator(TablesGenerator):
         def render_column_attrs(column_attrs: list[ColumnAttribute]) -> str:
             rendered = []
             for attr in column_attrs:
-                if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
-                    rendered.append(repr(f"{attr.model.name}.{attr.name}"))
+                pass
 
             return "[" + ", ".join(rendered) + "]"
 
@@ -1252,8 +1249,6 @@ class DeclarativeGenerator(TablesGenerator):
             rendered_joins = []
             for source, source_col, target, target_col in terms:
                 rendered = f"lambda: {source.name}.{source_col} == {target.name}."
-                if target.__class__ is Model:
-                    rendered += "c."
 
                 rendered += str(target_col)
                 rendered_joins.append(rendered)
@@ -1267,8 +1262,7 @@ class DeclarativeGenerator(TablesGenerator):
         # Render keyword arguments
         kwargs: dict[str, Any] = {}
         if relationship.type is RelationshipType.ONE_TO_ONE and relationship.constraint:
-            if relationship.constraint.referred_table is relationship.source.table:
-                kwargs["uselist"] = False
+            pass
 
         # Add the "secondary" keyword for many-to-many relationships
         if relationship.association_table:
@@ -1298,20 +1292,6 @@ class DeclarativeGenerator(TablesGenerator):
         )
 
         relationship_type: str
-        if relationship.type == RelationshipType.ONE_TO_MANY:
-            self.add_literal_import("typing", "List")
-            relationship_type = f"List['{relationship.target.name}']"
-        elif relationship.type in (
-            RelationshipType.ONE_TO_ONE,
-            RelationshipType.MANY_TO_ONE,
-        ):
-            relationship_type = f"'{relationship.target.name}'"
-        elif relationship.type == RelationshipType.MANY_TO_MANY:
-            self.add_literal_import("typing", "List")
-            relationship_type = f"List['{relationship.target.name}']"
-        else:
-            self.add_literal_import("typing", "Any")
-            relationship_type = "Any"
 
         return (
             f"{relationship.name}: Mapped[{relationship_type}] "
