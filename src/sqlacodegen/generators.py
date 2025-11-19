@@ -1374,8 +1374,9 @@ class SQLModelGenerator(DeclarativeGenerator):
         )
 
     @property
-    def views_supported(self) -> bool:
-        return False
+    def views_supported(self) ->bool:
+        """Return whether views are supported (True for SQLModel)"""
+        return True
 
     def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
         self.add_import(Column)
