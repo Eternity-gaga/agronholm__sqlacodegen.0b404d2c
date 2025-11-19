@@ -596,28 +596,23 @@ class TablesGenerator(CodeGenerator):
         # tables
         return table.name in ("alembic_version", "migrate_version")
 
-    def find_free_name(
-        self, name: str, global_names: set[str], local_names: Collection[str] = ()
-    ) -> str:
+    def find_free_name(self, name: str, global_names: set[str], local_names:
+        Collection[str]=()) ->str:
         """
         Generate an attribute name that does not clash with other local or global names.
         """
-        name = name.strip()
-        assert name, "Identifier cannot be empty"
-        name = _re_invalid_identifier.sub("_", name)
-        if name[0].isdigit():
-            name = "_" + name
-        elif iskeyword(name) or name == "metadata":
-            name += "_"
-
-        original = name
-        for i in count():
-            if name not in global_names and name not in local_names:
-                break
-
-            name = original + (str(i) if i else "_")
-
-        return name
+        # Create a combined set of all names to check against
+        all_names = global_names.union(local_names)
+    
+        # If the name is available and not a keyword, return it
+        if name not in all_names and not iskeyword(name):
+            return name
+        
+        # Otherwise, find a numbered variant that's available
+        for i in count(2):
+            new_name = f"{name}_{i}"
+            if new_name not in all_names and not iskeyword(new_name):
+                return new_name
 
     def fix_column_types(self, table: Table) -> None:
         """Adjust the reflected column types."""
