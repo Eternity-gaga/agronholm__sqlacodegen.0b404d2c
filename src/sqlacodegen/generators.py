@@ -220,27 +220,6 @@ class TablesGenerator(CodeGenerator):
         for index in model.table.indexes:
             self.collect_imports_for_constraint(index)
 
-    def collect_imports_for_column(self, column: Column[Any]) -> None:
-        self.add_import(column.type)
-
-        if isinstance(column.type, ARRAY):
-            self.add_import(column.type.item_type.__class__)
-        elif isinstance(column.type, JSONB):
-            if (
-                not isinstance(column.type.astext_type, Text)
-                or column.type.astext_type.length is not None
-            ):
-                self.add_import(column.type.astext_type)
-
-        if column.default:
-            self.add_import(column.default)
-
-        if column.server_default:
-            if isinstance(column.server_default, (Computed, Identity)):
-                self.add_import(column.server_default)
-            elif isinstance(column.server_default, DefaultClause):
-                self.add_literal_import("sqlalchemy", "text")
-
     def collect_imports_for_constraint(self, constraint: Constraint | Index) -> None:
         if isinstance(constraint, Index):
             if len(constraint.columns) > 1 or not uses_default_name(constraint):
@@ -342,15 +321,6 @@ class TablesGenerator(CodeGenerator):
     def generate_model_name(self, model: Model, global_names: set[str]) -> None:
         preferred_name = f"t_{model.table.name}"
         model.name = self.find_free_name(preferred_name, global_names)
-
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
-        return "\n".join(declarations)
 
     def render_models(self, models: list[Model]) -> str:
         rendered: list[str] = []
@@ -554,42 +524,6 @@ class TablesGenerator(CodeGenerator):
             return render_callable(coltype.__class__.__name__, *args, kwargs=kwargs)
         else:
             return coltype.__class__.__name__
-
-    def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
-        def add_fk_options(*opts: Any) -> None:
-            args.extend(repr(opt) for opt in opts)
-            for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
-                value = getattr(constraint, attr, None)
-                if value:
-                    kwargs[attr] = repr(value)
-
-        args: list[str] = []
-        kwargs: dict[str, Any] = {}
-        if isinstance(constraint, ForeignKey):
-            remote_column = (
-                f"{constraint.column.table.fullname}.{constraint.column.name}"
-            )
-            add_fk_options(remote_column)
-        elif isinstance(constraint, ForeignKeyConstraint):
-            local_columns = get_column_names(constraint)
-            remote_columns = [
-                f"{fk.column.table.fullname}.{fk.column.name}"
-                for fk in constraint.elements
-            ]
-            add_fk_options(local_columns, remote_columns)
-        elif isinstance(constraint, CheckConstraint):
-            args.append(repr(get_compiled_expression(constraint.sqltext, self.bind)))
-        elif isinstance(constraint, (UniqueConstraint, PrimaryKeyConstraint)):
-            args.extend(repr(col.name) for col in constraint.columns)
-        else:
-            raise TypeError(
-                f"Cannot render constraint of type {constraint.__class__.__name__}"
-            )
-
-        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
-            kwargs["name"] = repr(constraint.name)
-
-        return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
 
     def should_ignore_table(self, table: Table) -> bool:
         # Support for Alembic and sqlalchemy-migrate -- never expose the schema version
