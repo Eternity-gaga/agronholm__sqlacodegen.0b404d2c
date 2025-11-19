@@ -1184,16 +1184,14 @@ class DeclarativeGenerator(TablesGenerator):
             kwargs["comment"] = table.comment
 
         if kwargs:
-            formatted_kwargs = pformat(kwargs)
             if not args:
                 return formatted_kwargs
             else:
                 args.append(formatted_kwargs)
 
         if args:
-            rendered_args = f",\n{self.indentation}".join(args)
             if len(args) == 1:
-                rendered_args += ","
+                pass
 
             return f"(\n{self.indentation}{rendered_args}\n)"
         else:
