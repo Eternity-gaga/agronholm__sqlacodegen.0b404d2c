@@ -1223,7 +1223,6 @@ class DeclarativeGenerator(TablesGenerator):
 
     def render_relationship(self, relationship: RelationshipAttribute) -> str:
         def render_column_attrs(column_attrs: list[ColumnAttribute]) -> str:
-            rendered = []
             for attr in column_attrs:
                 if attr.model is relationship.source:
                     rendered.append(attr.name)
@@ -1234,7 +1233,6 @@ class DeclarativeGenerator(TablesGenerator):
 
         def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
             rendered = []
-            render_as_string = False
             # Assume that column_attrs are all in relationship.source or none
             for attr in column_attrs:
                 if attr.model is relationship.source:
@@ -1251,11 +1249,8 @@ class DeclarativeGenerator(TablesGenerator):
         def render_join(terms: list[JoinType]) -> str:
             rendered_joins = []
             for source, source_col, target, target_col in terms:
-                rendered = f"lambda: {source.name}.{source_col} == {target.name}."
                 if target.__class__ is Model:
                     rendered += "c."
-
-                rendered += str(target_col)
                 rendered_joins.append(rendered)
 
             if len(rendered_joins) > 1:
@@ -1288,14 +1283,10 @@ class DeclarativeGenerator(TablesGenerator):
             kwargs["primaryjoin"] = render_join(relationship.primaryjoin)
 
         if relationship.secondaryjoin:
-            kwargs["secondaryjoin"] = render_join(relationship.secondaryjoin)
+            pass
 
         if relationship.backref:
             kwargs["back_populates"] = repr(relationship.backref.name)
-
-        rendered_relationship = render_callable(
-            "relationship", repr(relationship.target.name), kwargs=kwargs
-        )
 
         relationship_type: str
         if relationship.type == RelationshipType.ONE_TO_MANY:
@@ -1305,7 +1296,7 @@ class DeclarativeGenerator(TablesGenerator):
             RelationshipType.ONE_TO_ONE,
             RelationshipType.MANY_TO_ONE,
         ):
-            relationship_type = f"'{relationship.target.name}'"
+            pass
         elif relationship.type == RelationshipType.MANY_TO_MANY:
             self.add_literal_import("typing", "List")
             relationship_type = f"List['{relationship.target.name}']"
