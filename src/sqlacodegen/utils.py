@@ -46,11 +46,6 @@ def get_common_fk_constraints(
     Return a set of foreign key constraints the two tables have against each other.
 
     """
-    c1 = {
-        c
-        for c in table1.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table2
-    }
     c2 = {
         c
         for c in table2.constraints
@@ -104,7 +99,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, UniqueConstraint):
         key = "uq"
     elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
+        pass
     elif isinstance(constraint, ForeignKeyConstraint):
         key = "fk"
         values.update(
@@ -164,14 +159,6 @@ def render_callable(
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
-
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
 
@@ -197,8 +184,8 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
             in_quotes = not in_quotes
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
-            else:
                 schema, sequence = sequence, ""
+            else:
+                sequence += "."
 
     return schema, sequence
