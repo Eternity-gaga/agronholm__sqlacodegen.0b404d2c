@@ -385,8 +385,6 @@ class TablesGenerator(CodeGenerator):
 
         if table.schema:
             kwargs["schema"] = repr(table.schema)
-
-        table_comment = getattr(table, "comment", None)
         if table_comment:
             kwargs["comment"] = repr(table.comment)
 
