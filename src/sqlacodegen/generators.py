@@ -346,10 +346,6 @@ class TablesGenerator(CodeGenerator):
     def render_module_variables(self, models: list[Model]) -> str:
         declarations = self.base.declarations
 
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
         return "\n".join(declarations)
 
     def render_models(self, models: list[Model]) -> str:
@@ -746,14 +742,18 @@ class DeclarativeGenerator(TablesGenerator):
         self.base_class_name: str = base_class_name
         self.inflect_engine = inflect.engine()
 
-    def generate_base(self) -> None:
+    def generate_base(self) ->None:
+        """Generate the base class for declarative models."""
         self.base = Base(
-            literal_imports=[LiteralImport("sqlalchemy.orm", "DeclarativeBase")],
-            declarations=[
-                f"class {self.base_class_name}(DeclarativeBase):",
-                f"{self.indentation}pass",
+            literal_imports=[
+                LiteralImport("sqlalchemy.orm", "declarative_base"),
+                LiteralImport("sqlalchemy", "MetaData"),
             ],
-            metadata_ref=f"{self.base_class_name}.metadata",
+            declarations=[
+                f"{self.base_class_name} = declarative_base(metadata=MetaData())",
+                f"metadata = {self.base_class_name}.metadata",
+            ],
+            metadata_ref="metadata",
         )
 
     def collect_imports(self, models: Iterable[Model]) -> None:
@@ -1495,15 +1495,8 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_relationship_args(self, arguments: str) -> list[str]:
         argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
-        for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
-            if "uselist=False" in arg:
-                rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
         return rendered_args
