@@ -83,7 +83,6 @@ class LiteralImport:
 @dataclass
 class Base:
     """Representation of MetaData for Tables, respectively Base for classes"""
-
     literal_imports: list[LiteralImport]
     declarations: list[str]
     metadata_ref: str
@@ -624,13 +623,11 @@ class TablesGenerator(CodeGenerator):
         # Detect check constraints for boolean and enum columns
         for constraint in table.constraints.copy():
             if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
 
                 # Turn any integer-like column with a CheckConstraint like
                 # "column IN (0, 1)" into a Boolean
                 match = _re_boolean_check_constraint.match(sqltext)
                 if match:
-                    colname_match = _re_column_name.match(match.group(1))
                     if colname_match:
                         colname = colname_match.group(3)
                         table.constraints.remove(constraint)
@@ -1495,8 +1492,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_relationship_args(self, arguments: str) -> list[str]:
         argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []

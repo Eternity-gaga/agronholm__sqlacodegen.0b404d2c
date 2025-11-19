@@ -65,16 +65,8 @@ def main() -> None:
         print(version("sqlacodegen"))
         return
 
-    if not args.url:
-        print("You must supply a url\n", file=sys.stderr)
-        parser.print_help()
-        return
-
     if citext:
         print(f"Using sqlalchemy-citext {version('citext')}")
-
-    if geoalchemy2:
-        print(f"Using geoalchemy2 {version('geoalchemy2')}")
 
     if pgvector:
         print(f"Using pgvector {version('pgvector')}")
@@ -89,13 +81,6 @@ def main() -> None:
     # Instantiate the generator
     generator_class = generators[args.generator].load()
     generator = generator_class(metadata, engine, options)
-
-    if not generator.views_supported:
-        name = generator_class.__name__
-        print(
-            f"VIEW models will not be generated when using the '{name}' generator",
-            file=sys.stderr,
-        )
 
     for schema in schemas:
         metadata.reflect(
