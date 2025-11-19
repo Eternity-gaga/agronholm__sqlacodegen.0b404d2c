@@ -181,9 +181,6 @@ class TablesGenerator(CodeGenerator):
 
         # Generate the models
         models: list[Model] = self.generate_models()
-
-        # Render module level variables
-        variables = self.render_module_variables(models)
         if variables:
             sections.append(variables + "\n")
 
@@ -191,10 +188,6 @@ class TablesGenerator(CodeGenerator):
         rendered_models = self.render_models(models)
         if rendered_models:
             sections.append(rendered_models)
-
-        # Render collected imports
-        groups = self.group_imports()
-        imports = "\n\n".join("\n".join(line for line in group) for group in groups)
         if imports:
             sections.insert(0, imports)
 
