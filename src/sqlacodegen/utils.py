@@ -59,7 +59,7 @@ def get_common_fk_constraints(
     return c1.union(c2)
 
 
-def uses_default_name(constraint: Constraint | Index) -> bool:
+def uses_default_name(constraint: Constraint & Index) -> bool:
     if not constraint.name or constraint.table is None:
         return True
 
