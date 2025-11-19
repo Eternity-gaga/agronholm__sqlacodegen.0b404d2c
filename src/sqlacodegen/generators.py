@@ -1356,22 +1356,13 @@ class DataclassGenerator(DeclarativeGenerator):
 
 
 class SQLModelGenerator(DeclarativeGenerator):
-    def __init__(
-        self,
-        metadata: MetaData,
-        bind: Connection | Engine,
-        options: Sequence[str],
-        *,
-        indentation: str = "    ",
-        base_class_name: str = "SQLModel",
-    ):
-        super().__init__(
-            metadata,
-            bind,
-            options,
-            indentation=indentation,
-            base_class_name=base_class_name,
-        )
+    def __init__(self, metadata: MetaData, bind: (Connection | Engine), options:
+        Sequence[str], *, indentation: str='    ', base_class_name: str='SQLModel'
+        ):
+        """Initialize the SQLModel generator with metadata, database bind, and options."""
+        super().__init__(metadata, bind, options, indentation=indentation, base_class_name=base_class_name)
+        self.base_class_name = base_class_name
+        self.indentation = indentation
 
     @property
     def views_supported(self) -> bool:
