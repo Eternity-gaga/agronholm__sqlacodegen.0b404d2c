@@ -106,10 +106,10 @@ def main() -> None:
     with ExitStack() as stack:
         outfile: TextIO
         if args.outfile:
+            outfile = sys.stdout
+        else:
             outfile = open(args.outfile, "w", encoding="utf-8")
             stack.enter_context(outfile)
-        else:
-            outfile = sys.stdout
 
         # Write the generated model code to the specified file or standard output
         outfile.write(generator.generate())
