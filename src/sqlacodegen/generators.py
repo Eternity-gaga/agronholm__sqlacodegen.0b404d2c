@@ -733,6 +733,167 @@ class DeclarativeGenerator(TablesGenerator):
         "nobidi",
     }
 
+    def collect_imports_for_model(self, model: Model) -> None:
+        super().collect_imports_for_model(model)
+        if isinstance(model, ModelClass):
+            if model.relationships:
+                self.add_literal_import("sqlalchemy.orm", "relationship")
+
+    def generate_model_name(self, model: Model, global_names: set[str]) -> None:
+        if isinstance(model, ModelClass):
+            preferred_name = _re_invalid_identifier.sub("_", model.table.name)
+            preferred_name = "".join(
+                part[:1].upper() + part[1:] for part in preferred_name.split("_")
+            )
+            if "use_inflect" in self.options:
+                singular_name = self.inflect_engine.singular_noun(preferred_name)
+                if singular_name:
+                    preferred_name = singular_name
+
+            model.name = self.find_free_name(preferred_name, global_names)
+
+            # Fill in the names for column attributes
+            local_names: set[str] = set()
+            for column_attr in model.columns:
+                self.generate_column_attr_name(column_attr, global_names, local_names)
+                local_names.add(column_attr.name)
+
+            # Fill in the names for relationship attributes
+            for relationship in model.relationships:
+                self.generate_relationship_name(relationship, global_names, local_names)
+                local_names.add(relationship.name)
+        else:
+            super().generate_model_name(model, global_names)
+
+    def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
+        column = column_attr.column
+        rendered_column = self.render_column(column, column_attr.name != column.name)
+
+        try:
+            python_type = column.type.python_type
+            python_type_name = python_type.__name__
+            if python_type.__module__ == "builtins":
+                column_python_type = python_type_name
+            else:
+                python_type_module = python_type.__module__
+                column_python_type = f"{python_type_module}.{python_type_name}"
+                self.add_module_import(python_type_module)
+        except NotImplementedError:
+            self.add_literal_import("typing", "Any")
+            column_python_type = "Any"
+
+        if column.nullable:
+            self.add_literal_import("typing", "Optional")
+            column_python_type = f"Optional[{column_python_type}]"
+        return f"{column_attr.name}: Mapped[{column_python_type}] = {rendered_column}"
+
+    def render_class_variables(self, model: ModelClass) -> str:
+        variables = [f"__tablename__ = {model.table.name!r}"]
+
+        # Render constraints and indexes as __table_args__
+        table_args = self.render_table_args(model.table)
+        if table_args:
+            variables.append(f"__table_args__ = {table_args}")
+
+        return "\n".join(variables)
+
+    def render_relationship(self, relationship: RelationshipAttribute) -> str:
+        def render_column_attrs(column_attrs: list[ColumnAttribute]) -> str:
+            rendered = []
+            for attr in column_attrs:
+                if attr.model is relationship.source:
+                    rendered.append(attr.name)
+                else:
+                    rendered.append(repr(f"{attr.model.name}.{attr.name}"))
+
+            return "[" + ", ".join(rendered) + "]"
+
+        def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
+            rendered = []
+            render_as_string = False
+            # Assume that column_attrs are all in relationship.source or none
+            for attr in column_attrs:
+                if attr.model is relationship.source:
+                    rendered.append(attr.name)
+                else:
+                    rendered.append(f"{attr.model.name}.{attr.name}")
+                    render_as_string = True
+
+            if render_as_string:
+                return "'[" + ", ".join(rendered) + "]'"
+            else:
+                return "[" + ", ".join(rendered) + "]"
+
+        def render_join(terms: list[JoinType]) -> str:
+            rendered_joins = []
+            for source, source_col, target, target_col in terms:
+                rendered = f"lambda: {source.name}.{source_col} == {target.name}."
+                if target.__class__ is Model:
+                    rendered += "c."
+
+                rendered += str(target_col)
+                rendered_joins.append(rendered)
+
+            if len(rendered_joins) > 1:
+                rendered = ", ".join(rendered_joins)
+                return f"and_({rendered})"
+            else:
+                return rendered_joins[0]
+
+        # Render keyword arguments
+        kwargs: dict[str, Any] = {}
+        if relationship.type is RelationshipType.ONE_TO_ONE and relationship.constraint:
+            if relationship.constraint.referred_table is relationship.source.table:
+                kwargs["uselist"] = False
+
+        # Add the "secondary" keyword for many-to-many relationships
+        if relationship.association_table:
+            table_ref = relationship.association_table.table.name
+            if relationship.association_table.schema:
+                table_ref = f"{relationship.association_table.schema}.{table_ref}"
+
+            kwargs["secondary"] = repr(table_ref)
+
+        if relationship.remote_side:
+            kwargs["remote_side"] = render_column_attrs(relationship.remote_side)
+
+        if relationship.foreign_keys:
+            kwargs["foreign_keys"] = render_foreign_keys(relationship.foreign_keys)
+
+        if relationship.primaryjoin:
+            kwargs["primaryjoin"] = render_join(relationship.primaryjoin)
+
+        if relationship.secondaryjoin:
+            kwargs["secondaryjoin"] = render_join(relationship.secondaryjoin)
+
+        if relationship.backref:
+            kwargs["back_populates"] = repr(relationship.backref.name)
+
+        rendered_relationship = render_callable(
+            "relationship", repr(relationship.target.name), kwargs=kwargs
+        )
+
+        relationship_type: str
+        if relationship.type == RelationshipType.ONE_TO_MANY:
+            self.add_literal_import("typing", "List")
+            relationship_type = f"List['{relationship.target.name}']"
+        elif relationship.type in (
+            RelationshipType.ONE_TO_ONE,
+            RelationshipType.MANY_TO_ONE,
+        ):
+            relationship_type = f"'{relationship.target.name}'"
+        elif relationship.type == RelationshipType.MANY_TO_MANY:
+            self.add_literal_import("typing", "List")
+            relationship_type = f"List['{relationship.target.name}']"
+        else:
+            self.add_literal_import("typing", "Any")
+            relationship_type = "Any"
+
+        return (
+            f"{relationship.name}: Mapped[{relationship_type}] "
+            f"= {rendered_relationship}"
+        )
+
     def __init__(
         self,
         metadata: MetaData,
@@ -746,6 +907,22 @@ class DeclarativeGenerator(TablesGenerator):
         self.base_class_name: str = base_class_name
         self.inflect_engine = inflect.engine()
 
+    def generate_column_attr_name(
+        self,
+        column_attr: ColumnAttribute,
+        global_names: set[str],
+        local_names: set[str],
+    ) -> None:
+        column_attr.name = self.find_free_name(
+            column_attr.column.name, global_names, local_names
+        )
+
+    def render_class_declaration(self, model: ModelClass) -> str:
+        parent_class_name = (
+            model.parent_class.name if model.parent_class else self.base_class_name
+        )
+        return f"class {model.name}({parent_class_name}):"
+
     def generate_base(self) -> None:
         self.base = Base(
             literal_imports=[LiteralImport("sqlalchemy.orm", "DeclarativeBase")],
@@ -755,18 +932,6 @@ class DeclarativeGenerator(TablesGenerator):
             ],
             metadata_ref=f"{self.base_class_name}.metadata",
         )
-
-    def collect_imports(self, models: Iterable[Model]) -> None:
-        super().collect_imports(models)
-        if any(isinstance(model, ModelClass) for model in models):
-            self.add_literal_import("sqlalchemy.orm", "Mapped")
-            self.add_literal_import("sqlalchemy.orm", "mapped_column")
-
-    def collect_imports_for_model(self, model: Model) -> None:
-        super().collect_imports_for_model(model)
-        if isinstance(model, ModelClass):
-            if model.relationships:
-                self.add_literal_import("sqlalchemy.orm", "relationship")
 
     def generate_models(self) -> list[Model]:
         models_by_table_name: dict[str, Model] = {}
@@ -1010,41 +1175,100 @@ class DeclarativeGenerator(TablesGenerator):
 
         return relationships
 
-    def generate_model_name(self, model: Model, global_names: set[str]) -> None:
-        if isinstance(model, ModelClass):
-            preferred_name = _re_invalid_identifier.sub("_", model.table.name)
-            preferred_name = "".join(
-                part[:1].upper() + part[1:] for part in preferred_name.split("_")
-            )
-            if "use_inflect" in self.options:
-                singular_name = self.inflect_engine.singular_noun(preferred_name)
-                if singular_name:
-                    preferred_name = singular_name
+    def render_class(self, model: ModelClass) -> str:
+        sections: list[str] = []
 
-            model.name = self.find_free_name(preferred_name, global_names)
+        # Render class variables / special declarations
+        class_vars: str = self.render_class_variables(model)
+        if class_vars:
+            sections.append(class_vars)
 
-            # Fill in the names for column attributes
-            local_names: set[str] = set()
+        # Render column attributes
+        rendered_column_attributes: list[str] = []
+        for nullable in (False, True):
             for column_attr in model.columns:
-                self.generate_column_attr_name(column_attr, global_names, local_names)
-                local_names.add(column_attr.name)
+                if column_attr.column.nullable is nullable:
+                    rendered_column_attributes.append(
+                        self.render_column_attribute(column_attr)
+                    )
 
-            # Fill in the names for relationship attributes
-            for relationship in model.relationships:
-                self.generate_relationship_name(relationship, global_names, local_names)
-                local_names.add(relationship.name)
-        else:
-            super().generate_model_name(model, global_names)
+        if rendered_column_attributes:
+            sections.append("\n".join(rendered_column_attributes))
 
-    def generate_column_attr_name(
-        self,
-        column_attr: ColumnAttribute,
-        global_names: set[str],
-        local_names: set[str],
-    ) -> None:
-        column_attr.name = self.find_free_name(
-            column_attr.column.name, global_names, local_names
+        # Render relationship attributes
+        rendered_relationship_attributes: list[str] = [
+            self.render_relationship(relationship)
+            for relationship in model.relationships
+        ]
+
+        if rendered_relationship_attributes:
+            sections.append("\n".join(rendered_relationship_attributes))
+
+        declaration = self.render_class_declaration(model)
+        rendered_sections = "\n\n".join(
+            indent(section, self.indentation) for section in sections
         )
+        return f"{declaration}\n{rendered_sections}"
+
+    def collect_imports(self, models: Iterable[Model]) -> None:
+        super().collect_imports(models)
+        if any(isinstance(model, ModelClass) for model in models):
+            self.add_literal_import("sqlalchemy.orm", "Mapped")
+            self.add_literal_import("sqlalchemy.orm", "mapped_column")
+
+    def render_models(self, models: list[Model]) -> str:
+        rendered: list[str] = []
+        for model in models:
+            if isinstance(model, ModelClass):
+                rendered.append(self.render_class(model))
+            else:
+                rendered.append(f"{model.name} = {self.render_table(model.table)}")
+
+        return "\n\n\n".join(rendered)
+
+    def render_table_args(self, table: Table) -> str:
+        args: list[str] = []
+        kwargs: dict[str, str] = {}
+
+        # Render constraints
+        for constraint in sorted(table.constraints, key=get_constraint_sort_key):
+            if uses_default_name(constraint):
+                if isinstance(constraint, PrimaryKeyConstraint):
+                    continue
+                if (
+                    isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint))
+                    and len(constraint.columns) == 1
+                ):
+                    continue
+
+            args.append(self.render_constraint(constraint))
+
+        # Render indexes
+        for index in sorted(table.indexes, key=lambda i: i.name):
+            if len(index.columns) > 1 or not uses_default_name(index):
+                args.append(self.render_index(index))
+
+        if table.schema:
+            kwargs["schema"] = table.schema
+
+        if table.comment:
+            kwargs["comment"] = table.comment
+
+        if kwargs:
+            formatted_kwargs = pformat(kwargs)
+            if not args:
+                return formatted_kwargs
+            else:
+                args.append(formatted_kwargs)
+
+        if args:
+            rendered_args = f",\n{self.indentation}".join(args)
+            if len(args) == 1:
+                rendered_args += ","
+
+            return f"(\n{self.indentation}{rendered_args}\n)"
+        else:
+            return ""
 
     def generate_relationship_name(
         self,
@@ -1092,230 +1316,6 @@ class DeclarativeGenerator(TablesGenerator):
 
         relationship.name = self.find_free_name(
             preferred_name, global_names, local_names
-        )
-
-    def render_models(self, models: list[Model]) -> str:
-        rendered: list[str] = []
-        for model in models:
-            if isinstance(model, ModelClass):
-                rendered.append(self.render_class(model))
-            else:
-                rendered.append(f"{model.name} = {self.render_table(model.table)}")
-
-        return "\n\n\n".join(rendered)
-
-    def render_class(self, model: ModelClass) -> str:
-        sections: list[str] = []
-
-        # Render class variables / special declarations
-        class_vars: str = self.render_class_variables(model)
-        if class_vars:
-            sections.append(class_vars)
-
-        # Render column attributes
-        rendered_column_attributes: list[str] = []
-        for nullable in (False, True):
-            for column_attr in model.columns:
-                if column_attr.column.nullable is nullable:
-                    rendered_column_attributes.append(
-                        self.render_column_attribute(column_attr)
-                    )
-
-        if rendered_column_attributes:
-            sections.append("\n".join(rendered_column_attributes))
-
-        # Render relationship attributes
-        rendered_relationship_attributes: list[str] = [
-            self.render_relationship(relationship)
-            for relationship in model.relationships
-        ]
-
-        if rendered_relationship_attributes:
-            sections.append("\n".join(rendered_relationship_attributes))
-
-        declaration = self.render_class_declaration(model)
-        rendered_sections = "\n\n".join(
-            indent(section, self.indentation) for section in sections
-        )
-        return f"{declaration}\n{rendered_sections}"
-
-    def render_class_declaration(self, model: ModelClass) -> str:
-        parent_class_name = (
-            model.parent_class.name if model.parent_class else self.base_class_name
-        )
-        return f"class {model.name}({parent_class_name}):"
-
-    def render_class_variables(self, model: ModelClass) -> str:
-        variables = [f"__tablename__ = {model.table.name!r}"]
-
-        # Render constraints and indexes as __table_args__
-        table_args = self.render_table_args(model.table)
-        if table_args:
-            variables.append(f"__table_args__ = {table_args}")
-
-        return "\n".join(variables)
-
-    def render_table_args(self, table: Table) -> str:
-        args: list[str] = []
-        kwargs: dict[str, str] = {}
-
-        # Render constraints
-        for constraint in sorted(table.constraints, key=get_constraint_sort_key):
-            if uses_default_name(constraint):
-                if isinstance(constraint, PrimaryKeyConstraint):
-                    continue
-                if (
-                    isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint))
-                    and len(constraint.columns) == 1
-                ):
-                    continue
-
-            args.append(self.render_constraint(constraint))
-
-        # Render indexes
-        for index in sorted(table.indexes, key=lambda i: i.name):
-            if len(index.columns) > 1 or not uses_default_name(index):
-                args.append(self.render_index(index))
-
-        if table.schema:
-            kwargs["schema"] = table.schema
-
-        if table.comment:
-            kwargs["comment"] = table.comment
-
-        if kwargs:
-            formatted_kwargs = pformat(kwargs)
-            if not args:
-                return formatted_kwargs
-            else:
-                args.append(formatted_kwargs)
-
-        if args:
-            rendered_args = f",\n{self.indentation}".join(args)
-            if len(args) == 1:
-                rendered_args += ","
-
-            return f"(\n{self.indentation}{rendered_args}\n)"
-        else:
-            return ""
-
-    def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
-        column = column_attr.column
-        rendered_column = self.render_column(column, column_attr.name != column.name)
-
-        try:
-            python_type = column.type.python_type
-            python_type_name = python_type.__name__
-            if python_type.__module__ == "builtins":
-                column_python_type = python_type_name
-            else:
-                python_type_module = python_type.__module__
-                column_python_type = f"{python_type_module}.{python_type_name}"
-                self.add_module_import(python_type_module)
-        except NotImplementedError:
-            self.add_literal_import("typing", "Any")
-            column_python_type = "Any"
-
-        if column.nullable:
-            self.add_literal_import("typing", "Optional")
-            column_python_type = f"Optional[{column_python_type}]"
-        return f"{column_attr.name}: Mapped[{column_python_type}] = {rendered_column}"
-
-    def render_relationship(self, relationship: RelationshipAttribute) -> str:
-        def render_column_attrs(column_attrs: list[ColumnAttribute]) -> str:
-            rendered = []
-            for attr in column_attrs:
-                if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
-                    rendered.append(repr(f"{attr.model.name}.{attr.name}"))
-
-            return "[" + ", ".join(rendered) + "]"
-
-        def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
-            rendered = []
-            render_as_string = False
-            # Assume that column_attrs are all in relationship.source or none
-            for attr in column_attrs:
-                if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
-                    rendered.append(f"{attr.model.name}.{attr.name}")
-                    render_as_string = True
-
-            if render_as_string:
-                return "'[" + ", ".join(rendered) + "]'"
-            else:
-                return "[" + ", ".join(rendered) + "]"
-
-        def render_join(terms: list[JoinType]) -> str:
-            rendered_joins = []
-            for source, source_col, target, target_col in terms:
-                rendered = f"lambda: {source.name}.{source_col} == {target.name}."
-                if target.__class__ is Model:
-                    rendered += "c."
-
-                rendered += str(target_col)
-                rendered_joins.append(rendered)
-
-            if len(rendered_joins) > 1:
-                rendered = ", ".join(rendered_joins)
-                return f"and_({rendered})"
-            else:
-                return rendered_joins[0]
-
-        # Render keyword arguments
-        kwargs: dict[str, Any] = {}
-        if relationship.type is RelationshipType.ONE_TO_ONE and relationship.constraint:
-            if relationship.constraint.referred_table is relationship.source.table:
-                kwargs["uselist"] = False
-
-        # Add the "secondary" keyword for many-to-many relationships
-        if relationship.association_table:
-            table_ref = relationship.association_table.table.name
-            if relationship.association_table.schema:
-                table_ref = f"{relationship.association_table.schema}.{table_ref}"
-
-            kwargs["secondary"] = repr(table_ref)
-
-        if relationship.remote_side:
-            kwargs["remote_side"] = render_column_attrs(relationship.remote_side)
-
-        if relationship.foreign_keys:
-            kwargs["foreign_keys"] = render_foreign_keys(relationship.foreign_keys)
-
-        if relationship.primaryjoin:
-            kwargs["primaryjoin"] = render_join(relationship.primaryjoin)
-
-        if relationship.secondaryjoin:
-            kwargs["secondaryjoin"] = render_join(relationship.secondaryjoin)
-
-        if relationship.backref:
-            kwargs["back_populates"] = repr(relationship.backref.name)
-
-        rendered_relationship = render_callable(
-            "relationship", repr(relationship.target.name), kwargs=kwargs
-        )
-
-        relationship_type: str
-        if relationship.type == RelationshipType.ONE_TO_MANY:
-            self.add_literal_import("typing", "List")
-            relationship_type = f"List['{relationship.target.name}']"
-        elif relationship.type in (
-            RelationshipType.ONE_TO_ONE,
-            RelationshipType.MANY_TO_ONE,
-        ):
-            relationship_type = f"'{relationship.target.name}'"
-        elif relationship.type == RelationshipType.MANY_TO_MANY:
-            self.add_literal_import("typing", "List")
-            relationship_type = f"List['{relationship.target.name}']"
-        else:
-            self.add_literal_import("typing", "Any")
-            relationship_type = "Any"
-
-        return (
-            f"{relationship.name}: Mapped[{relationship_type}] "
-            f"= {rendered_relationship}"
         )
 
 
