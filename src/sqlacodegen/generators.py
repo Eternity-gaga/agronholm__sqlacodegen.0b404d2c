@@ -343,9 +343,9 @@ class TablesGenerator(CodeGenerator):
         preferred_name = f"t_{model.table.name}"
         model.name = self.find_free_name(preferred_name, global_names)
 
-    def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
-
+    def render_module_variables(self, models: list[Model]) ->str:
+        """Render module level variables for table models"""
+        declarations: list[str] = []
         if any(not isinstance(model, ModelClass) for model in models):
             if self.base.table_metadata_declaration is not None:
                 declarations.append(self.base.table_metadata_declaration)
@@ -656,10 +656,6 @@ class TablesGenerator(CodeGenerator):
                             continue
 
         for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
 
             # PostgreSQL specific fix: detect sequences from server_default
             if column.server_default and self.bind.dialect.name == "postgresql":
@@ -1373,10 +1369,6 @@ class SQLModelGenerator(DeclarativeGenerator):
             base_class_name=base_class_name,
         )
 
-    @property
-    def views_supported(self) -> bool:
-        return False
-
     def render_column_callable(self, is_table: bool, *args: Any, **kwargs: Any) -> str:
         self.add_import(Column)
         return render_callable("Column", *args, kwargs=kwargs)
@@ -1387,13 +1379,6 @@ class SQLModelGenerator(DeclarativeGenerator):
             declarations=[],
             metadata_ref="",
         )
-
-    def collect_imports(self, models: Iterable[Model]) -> None:
-        super(DeclarativeGenerator, self).collect_imports(models)
-        if any(isinstance(model, ModelClass) for model in models):
-            self.remove_literal_import("sqlalchemy", "MetaData")
-            self.add_literal_import("sqlmodel", "SQLModel")
-            self.add_literal_import("sqlmodel", "Field")
 
     def collect_imports_for_model(self, model: Model) -> None:
         super(DeclarativeGenerator, self).collect_imports_for_model(model)
@@ -1424,20 +1409,8 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_module_variables(self, models: list[Model]) -> str:
         declarations: list[str] = []
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
 
         return "\n".join(declarations)
-
-    def render_class_declaration(self, model: ModelClass) -> str:
-        if model.parent_class:
-            parent = model.parent_class.name
-        else:
-            parent = self.base_class_name
-
-        superclass_part = f"({parent}, table=True)"
-        return f"class {model.name}{superclass_part}:"
 
     def render_class_variables(self, model: ModelClass) -> str:
         variables = []
