@@ -764,9 +764,6 @@ class DeclarativeGenerator(TablesGenerator):
 
     def collect_imports_for_model(self, model: Model) -> None:
         super().collect_imports_for_model(model)
-        if isinstance(model, ModelClass):
-            if model.relationships:
-                self.add_literal_import("sqlalchemy.orm", "relationship")
 
     def generate_models(self) -> list[Model]:
         models_by_table_name: dict[str, Model] = {}
