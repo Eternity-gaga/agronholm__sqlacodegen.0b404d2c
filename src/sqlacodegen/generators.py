@@ -185,7 +185,7 @@ class TablesGenerator(CodeGenerator):
         # Render module level variables
         variables = self.render_module_variables(models)
         if variables:
-            sections.append(variables + "\n")
+            sections.append("\n" + variables)
 
         # Render models
         rendered_models = self.render_models(models)
