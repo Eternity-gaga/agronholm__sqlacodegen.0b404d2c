@@ -624,13 +624,11 @@ class TablesGenerator(CodeGenerator):
         # Detect check constraints for boolean and enum columns
         for constraint in table.constraints.copy():
             if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
 
                 # Turn any integer-like column with a CheckConstraint like
                 # "column IN (0, 1)" into a Boolean
                 match = _re_boolean_check_constraint.match(sqltext)
                 if match:
-                    colname_match = _re_column_name.match(match.group(1))
                     if colname_match:
                         colname = colname_match.group(3)
                         table.constraints.remove(constraint)
@@ -1355,7 +1353,7 @@ class DataclassGenerator(DeclarativeGenerator):
         )
 
 
-class SQLModelGenerator(DeclarativeGenerator):
+class SQLModelGenerator():
     def __init__(
         self,
         metadata: MetaData,
@@ -1501,8 +1499,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
         rendered_args: list[str] = []
         for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
             if "uselist=False" in arg:
                 rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
