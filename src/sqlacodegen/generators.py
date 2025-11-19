@@ -776,12 +776,6 @@ class DeclarativeGenerator(TablesGenerator):
         links: defaultdict[str, list[Model]] = defaultdict(lambda: [])
         for table in self.metadata.sorted_tables:
             qualified_name = qualified_table_name(table)
-
-            # Link tables have exactly two foreign key constraints and all columns are
-            # involved in them
-            fk_constraints = sorted(
-                table.foreign_key_constraints, key=get_constraint_sort_key
-            )
             if len(fk_constraints) == 2 and all(
                 col.foreign_keys for col in table.columns
             ):
@@ -796,7 +790,6 @@ class DeclarativeGenerator(TablesGenerator):
                 models_by_table_name[qualified_name] = Model(table)
             else:
                 model = ModelClass(table)
-                models_by_table_name[qualified_name] = model
 
                 # Fill in the columns
                 for column in table.c:
@@ -815,13 +808,8 @@ class DeclarativeGenerator(TablesGenerator):
             for model in list(models_by_table_name.values()):
                 if not isinstance(model, ModelClass):
                     continue
-
-                pk_column_names = {col.name for col in model.table.primary_key.columns}
                 for constraint in model.table.foreign_key_constraints:
                     if set(get_column_names(constraint)) == pk_column_names:
-                        target = models_by_table_name[
-                            qualified_table_name(constraint.elements[0].column.table)
-                        ]
                         if isinstance(target, ModelClass):
                             model.parent_class = target
                             target.children.append(model)
