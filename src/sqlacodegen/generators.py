@@ -1249,20 +1249,35 @@ class DeclarativeGenerator(TablesGenerator):
                 return "[" + ", ".join(rendered) + "]"
 
         def render_join(terms: list[JoinType]) -> str:
-            rendered_joins = []
-            for source, source_col, target, target_col in terms:
-                rendered = f"lambda: {source.name}.{source_col} == {target.name}."
-                if target.__class__ is Model:
-                    rendered += "c."
-
-                rendered += str(target_col)
-                rendered_joins.append(rendered)
-
-            if len(rendered_joins) > 1:
-                rendered = ", ".join(rendered_joins)
-                return f"and_({rendered})"
+            """Render SQL join conditions for relationships.
+    
+            Args:
+                terms: List of join terms where each term is a tuple containing:
+                    - source model
+                    - source column name
+                    - association table (if any)
+                    - target column name
+    
+            Returns:
+                A string representing the join condition
+            """
+            conditions = []
+            for source, source_col, association, target_col in terms:
+                if association:
+                    # Many-to-many join through association table
+                    conditions.append(
+                        f"{source}.{source_col} == {association}.{target_col}"
+                    )
+                else:
+                    # Direct foreign key relationship
+                    conditions.append(
+                        f"{source}.{source_col} == {target_col}"
+                    )
+    
+            if len(conditions) == 1:
+                return conditions[0]
             else:
-                return rendered_joins[0]
+                return "and_(" + ", ".join(conditions) + ")"
 
         # Render keyword arguments
         kwargs: dict[str, Any] = {}
