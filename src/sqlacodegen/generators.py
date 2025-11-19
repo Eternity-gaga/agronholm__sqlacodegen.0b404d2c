@@ -696,9 +696,6 @@ class TablesGenerator(CodeGenerator):
                     # If the adaptation fails, don't try again
                     break
 
-                for key, value in kw.items():
-                    setattr(new_coltype, key, value)
-
                 if isinstance(coltype, ARRAY):
                     new_coltype.item_type = self.get_adapted_type(new_coltype.item_type)
 
