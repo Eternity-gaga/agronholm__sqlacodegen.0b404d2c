@@ -183,7 +183,7 @@ def qualified_table_name(table: Table) -> str:
         return str(table.name)
 
 
-def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
+def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, None | str]:
     match = _re_postgresql_nextval_sequence.match(clause.text)
     if not match:
         return None, None
