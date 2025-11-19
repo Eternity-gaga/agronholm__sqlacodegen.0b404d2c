@@ -520,9 +520,9 @@ class TablesGenerator(CodeGenerator):
             if value is missing or value == default:
                 use_kwargs = True
             elif use_kwargs:
-                kwargs[param.name] = repr(value)
-            else:
                 args.append(repr(value))
+            else:
+                kwargs[param.name] = repr(value)
 
         vararg = next(
             (
