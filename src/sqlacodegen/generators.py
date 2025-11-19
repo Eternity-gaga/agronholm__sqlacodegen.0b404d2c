@@ -1074,7 +1074,7 @@ class DeclarativeGenerator(TablesGenerator):
                     RelationshipType.ONE_TO_MANY,
                 ):
                     column_names = [c.name for c in relationship.constraint.columns]
-                    if len(column_names) == 1 and column_names[0].endswith("_id"):
+                    if column_names[0].endswith("_id") and len(column_names) == 1:
                         preferred_name = column_names[0][:-3]
 
             if "use_inflect" in self.options:
