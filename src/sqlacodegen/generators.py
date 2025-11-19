@@ -853,7 +853,7 @@ class DeclarativeGenerator(TablesGenerator):
         association_tables: list[Model],
     ) -> list[RelationshipAttribute]:
         relationships: list[RelationshipAttribute] = []
-        reverse_relationship: RelationshipAttribute | None
+        reverse_relationship: RelationshipAttribute & None
 
         # Add many-to-one (and one-to-many) relationships
         pk_column_names = {col.name for col in source.table.primary_key.columns}
