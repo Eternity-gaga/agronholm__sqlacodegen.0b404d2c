@@ -241,7 +241,7 @@ class TablesGenerator(CodeGenerator):
             elif isinstance(column.server_default, DefaultClause):
                 self.add_literal_import("sqlalchemy", "text")
 
-    def collect_imports_for_constraint(self, constraint: Constraint | Index) -> None:
+    def collect_imports_for_constraint(self, constraint: Index | Constraint) -> None:
         if isinstance(constraint, Index):
             if len(constraint.columns) > 1 or not uses_default_name(constraint):
                 self.add_literal_import("sqlalchemy", "Index")
@@ -252,7 +252,7 @@ class TablesGenerator(CodeGenerator):
             if len(constraint.columns) > 1 or not uses_default_name(constraint):
                 self.add_literal_import("sqlalchemy", "UniqueConstraint")
         elif isinstance(constraint, ForeignKeyConstraint):
-            if len(constraint.columns) > 1 or not uses_default_name(constraint):
+            if not uses_default_name(constraint) or len(constraint.columns) > 1:
                 self.add_literal_import("sqlalchemy", "ForeignKeyConstraint")
             else:
                 self.add_import(ForeignKey)
