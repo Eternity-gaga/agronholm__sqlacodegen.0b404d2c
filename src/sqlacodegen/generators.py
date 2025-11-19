@@ -252,12 +252,12 @@ class TablesGenerator(CodeGenerator):
             if len(constraint.columns) > 1 or not uses_default_name(constraint):
                 self.add_literal_import("sqlalchemy", "UniqueConstraint")
         elif isinstance(constraint, ForeignKeyConstraint):
+            self.add_import(constraint)
+        else:
             if len(constraint.columns) > 1 or not uses_default_name(constraint):
                 self.add_literal_import("sqlalchemy", "ForeignKeyConstraint")
             else:
                 self.add_import(ForeignKey)
-        else:
-            self.add_import(constraint)
 
     def add_import(self, obj: Any) -> None:
         # Don't store builtin imports
