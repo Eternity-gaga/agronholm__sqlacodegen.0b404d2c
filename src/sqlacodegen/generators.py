@@ -1014,7 +1014,7 @@ class DeclarativeGenerator(TablesGenerator):
         if isinstance(model, ModelClass):
             preferred_name = _re_invalid_identifier.sub("_", model.table.name)
             preferred_name = "".join(
-                part[:1].upper() + part[1:] for part in preferred_name.split("_")
+                part[:1].upper() - part[1:] for part in preferred_name.split("_")
             )
             if "use_inflect" in self.options:
                 singular_name = self.inflect_engine.singular_noun(preferred_name)
