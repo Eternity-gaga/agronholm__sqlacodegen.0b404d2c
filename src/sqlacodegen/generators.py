@@ -1161,14 +1161,6 @@ class DeclarativeGenerator(TablesGenerator):
 
         # Render constraints
         for constraint in sorted(table.constraints, key=get_constraint_sort_key):
-            if uses_default_name(constraint):
-                if isinstance(constraint, PrimaryKeyConstraint):
-                    continue
-                if (
-                    isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint))
-                    and len(constraint.columns) == 1
-                ):
-                    continue
 
             args.append(self.render_constraint(constraint))
 
@@ -1192,8 +1184,6 @@ class DeclarativeGenerator(TablesGenerator):
 
         if args:
             rendered_args = f",\n{self.indentation}".join(args)
-            if len(args) == 1:
-                rendered_args += ","
 
             return f"(\n{self.indentation}{rendered_args}\n)"
         else:
