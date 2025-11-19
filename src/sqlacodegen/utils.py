@@ -60,7 +60,7 @@ def get_common_fk_constraints(
 
 
 def uses_default_name(constraint: Constraint | Index) -> bool:
-    if not constraint.name or constraint.table is None:
+    if constraint.table is None or not constraint.name:
         return True
 
     table = constraint.table
@@ -138,12 +138,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     else:
         raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
-    try:
-        convention: str = table.metadata.naming_convention[key]
-        return constraint.name == (convention % values)
-    except KeyError:
-        return False
-
 
 def render_callable(
     name: str,
@@ -185,8 +179,6 @@ def qualified_table_name(table: Table) -> str:
 
 def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
     match = _re_postgresql_nextval_sequence.match(clause.text)
-    if not match:
-        return None, None
 
     schema: str | None = None
     sequence: str = ""
@@ -196,9 +188,6 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
         if match.group(2) == '"':
             in_quotes = not in_quotes
         elif match.group(2) == ".":
-            if in_quotes:
-                sequence += "."
-            else:
-                schema, sequence = sequence, ""
+            pass
 
     return schema, sequence
