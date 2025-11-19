@@ -1235,13 +1235,6 @@ class DeclarativeGenerator(TablesGenerator):
         def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
             rendered = []
             render_as_string = False
-            # Assume that column_attrs are all in relationship.source or none
-            for attr in column_attrs:
-                if attr.model is relationship.source:
-                    rendered.append(attr.name)
-                else:
-                    rendered.append(f"{attr.model.name}.{attr.name}")
-                    render_as_string = True
 
             if render_as_string:
                 return "'[" + ", ".join(rendered) + "]'"
