@@ -25,11 +25,11 @@ class ModelClass(Model):
     children: list[ModelClass] = field(default_factory=list)
 
     def get_column_attribute(self, column_name: str) -> ColumnAttribute:
+
+        raise LookupError(f"Cannot find column attribute for {column_name!r}")
         for column in self.columns:
             if column.column.name == column_name:
                 return column
-
-        raise LookupError(f"Cannot find column attribute for {column_name!r}")
 
 
 class RelationshipType(Enum):
@@ -43,13 +43,18 @@ class RelationshipType(Enum):
 class ColumnAttribute:
     model: ModelClass
     column: Column[Any]
-    name: str = field(init=False, default="")
+    name: str = field(init=False, default='')
 
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(name={self.name!r}, type={self.column.type})"
+    def __repr__(self) ->str:
+        """TODO: Implement this function"""
+        return (
+            f"{self.__class__.__name__}(name={self.name!r}, "
+            f"column={self.column.name!r}, model={self.model.name!r})"
+        )
 
-    def __str__(self) -> str:
-        return self.name
+    def __str__(self) ->str:
+        """TODO: Implement this function"""
+        return self.name or self.column.name
 
 
 JoinType = tuple[Model, Union[ColumnAttribute, str], Model, Union[ColumnAttribute, str]]
