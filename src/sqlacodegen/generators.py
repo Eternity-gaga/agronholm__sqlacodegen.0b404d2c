@@ -565,29 +565,6 @@ class TablesGenerator(CodeGenerator):
 
         args: list[str] = []
         kwargs: dict[str, Any] = {}
-        if isinstance(constraint, ForeignKey):
-            remote_column = (
-                f"{constraint.column.table.fullname}.{constraint.column.name}"
-            )
-            add_fk_options(remote_column)
-        elif isinstance(constraint, ForeignKeyConstraint):
-            local_columns = get_column_names(constraint)
-            remote_columns = [
-                f"{fk.column.table.fullname}.{fk.column.name}"
-                for fk in constraint.elements
-            ]
-            add_fk_options(local_columns, remote_columns)
-        elif isinstance(constraint, CheckConstraint):
-            args.append(repr(get_compiled_expression(constraint.sqltext, self.bind)))
-        elif isinstance(constraint, (UniqueConstraint, PrimaryKeyConstraint)):
-            args.extend(repr(col.name) for col in constraint.columns)
-        else:
-            raise TypeError(
-                f"Cannot render constraint of type {constraint.__class__.__name__}"
-            )
-
-        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
-            kwargs["name"] = repr(constraint.name)
 
         return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
 
