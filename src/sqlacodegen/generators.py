@@ -1414,13 +1414,26 @@ class SQLModelGenerator(DeclarativeGenerator):
                     self.add_literal_import("typing", "List")
 
     def collect_imports_for_column(self, column: Column[Any]) -> None:
-        super().collect_imports_for_column(column)
-        try:
-            python_type = column.type.python_type
-        except NotImplementedError:
-            self.add_literal_import("typing", "Any")
-        else:
-            self.add_import(python_type)
+        """Collect imports needed for a SQLModel column."""
+        self.add_import(column.type)
+
+        if isinstance(column.type, ARRAY):
+            self.add_import(column.type.item_type.__class__)
+        elif isinstance(column.type, JSONB):
+            if (
+                not isinstance(column.type.astext_type, Text)
+                or column.type.astext_type.length is not None
+            ):
+                self.add_import(column.type.astext_type)
+
+        if column.default:
+            self.add_import(column.default)
+
+        if column.server_default:
+            if isinstance(column.server_default, (Computed, Identity)):
+                self.add_import(column.server_default)
+            elif isinstance(column.server_default, DefaultClause):
+                self.add_literal_import("sqlalchemy", "text")
 
     def render_module_variables(self, models: list[Model]) -> str:
         declarations: list[str] = []
