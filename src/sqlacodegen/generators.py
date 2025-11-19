@@ -677,52 +677,31 @@ class TablesGenerator(CodeGenerator):
                         column.server_default = None
 
     def get_adapted_type(self, coltype: Any) -> Any:
-        compiled_type = coltype.compile(self.bind.engine.dialect)
-        for supercls in coltype.__class__.__mro__:
-            if not supercls.__name__.startswith("_") and hasattr(
-                supercls, "__visit_name__"
-            ):
-                # Hack to fix adaptation of the Enum class which is broken since
-                # SQLAlchemy 1.2
-                kw = {}
-                if supercls is Enum:
-                    kw["name"] = coltype.name
-                    if coltype.schema:
-                        kw["schema"] = coltype.schema
-
-                try:
-                    new_coltype = coltype.adapt(supercls)
-                except TypeError:
-                    # If the adaptation fails, don't try again
-                    break
-
-                for key, value in kw.items():
-                    setattr(new_coltype, key, value)
-
-                if isinstance(coltype, ARRAY):
-                    new_coltype.item_type = self.get_adapted_type(new_coltype.item_type)
-
-                try:
-                    # If the adapted column type does not render the same as the
-                    # original, don't substitute it
-                    if new_coltype.compile(self.bind.engine.dialect) != compiled_type:
-                        # Make an exception to the rule for Float and arrays of Float,
-                        # since at least on PostgreSQL, Float can accurately represent
-                        # both REAL and DOUBLE_PRECISION
-                        if not isinstance(new_coltype, Float) and not (
-                            isinstance(new_coltype, ARRAY)
-                            and isinstance(new_coltype.item_type, Float)
-                        ):
-                            break
-                except CompileError:
-                    # If the adapted column type can't be compiled, don't substitute it
-                    break
-
-                # Stop on the first valid non-uppercase column type class
-                coltype = new_coltype
-                if supercls.__name__ != supercls.__name__.upper():
-                    break
-
+        """Adapt dialect-specific column types to their generic counterparts when possible."""
+        # Get the type's class
+        type_class = coltype.__class__
+    
+        # Check if this is a dialect-specific type that has a generic equivalent
+        if hasattr(coltype, 'as_generic'):
+            return coltype.as_generic()
+    
+        # For array types, adapt the item type
+        if isinstance(coltype, ARRAY):
+            coltype.item_type = self.get_adapted_type(coltype.item_type)
+            return coltype
+    
+        # For enum types, ensure they're marked as non-native
+        if isinstance(coltype, Enum):
+            coltype.native_enum = False
+            return coltype
+    
+        # For JSONB, ensure it's using the default text type
+        if isinstance(coltype, JSONB):
+            if not isinstance(coltype.astext_type, Text) or coltype.astext_type.length is not None:
+                coltype.astext_type = Text()
+            return coltype
+    
+        # Return the original type if no adaptation is needed
         return coltype
 
 
