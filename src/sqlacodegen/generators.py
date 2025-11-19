@@ -624,13 +624,11 @@ class TablesGenerator(CodeGenerator):
         # Detect check constraints for boolean and enum columns
         for constraint in table.constraints.copy():
             if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
 
                 # Turn any integer-like column with a CheckConstraint like
                 # "column IN (0, 1)" into a Boolean
                 match = _re_boolean_check_constraint.match(sqltext)
                 if match:
-                    colname_match = _re_column_name.match(match.group(1))
                     if colname_match:
                         colname = colname_match.group(3)
                         table.constraints.remove(constraint)
@@ -656,10 +654,6 @@ class TablesGenerator(CodeGenerator):
                             continue
 
         for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
 
             # PostgreSQL specific fix: detect sequences from server_default
             if column.server_default and self.bind.dialect.name == "postgresql":
@@ -1355,7 +1349,7 @@ class DataclassGenerator(DeclarativeGenerator):
         )
 
 
-class SQLModelGenerator(DeclarativeGenerator):
+class SQLModelGenerator():
     def __init__(
         self,
         metadata: MetaData,
@@ -1494,16 +1488,27 @@ class SQLModelGenerator(DeclarativeGenerator):
         return f"{relationship.name}: {annotation} = {rendered_field}"
 
     def render_relationship_args(self, arguments: str) -> list[str]:
-        argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
-        argument_list = [argument[1:] for argument in argument_list]
-
-        rendered_args: list[str] = []
-        for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
-            if "uselist=False" in arg:
-                rendered_args.append("sa_relationship_kwargs={'uselist': False}")
-
-        return rendered_args
+        """Parse relationship arguments from the rendered SQLAlchemy relationship string.
+    
+        Args:
+            arguments: The rendered relationship string from the parent class
+        
+        Returns:
+            List of argument strings to be passed to SQLModel's Relationship constructor
+        """
+        # The arguments string will be something like:
+        # "relationship('ModelName', back_populates='attr_name', ...)"
+        # We need to extract just the target model name
+    
+        # Find the first argument (model name)
+        start = arguments.find("(") + 1
+        end = arguments.find(",", start)
+        if end == -1:
+            end = arguments.find(")", start)
+    
+        # Extract just the model name (removing quotes if present)
+        model_arg = arguments[start:end].strip()
+        if model_arg.startswith("'") or model_arg.startswith('"'):
+            model_arg = model_arg[1:-1]
+    
+        return [model_arg]

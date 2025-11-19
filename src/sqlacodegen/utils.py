@@ -46,11 +46,6 @@ def get_common_fk_constraints(
     Return a set of foreign key constraints the two tables have against each other.
 
     """
-    c1 = {
-        c
-        for c in table1.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table2
-    }
     c2 = {
         c
         for c in table2.constraints
@@ -99,44 +94,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 
     if isinstance(constraint, Index):
         key = "ix"
-    elif isinstance(constraint, CheckConstraint):
-        key = "ck"
-    elif isinstance(constraint, UniqueConstraint):
-        key = "uq"
-    elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
-    elif isinstance(constraint, ForeignKeyConstraint):
-        key = "fk"
-        values.update(
-            {
-                "referred_table_name": constraint.referred_table,
-                "referred_column_0_name": constraint.elements[0].column.name,
-                "referred_column_0N_name": "".join(
-                    fk.column.name for fk in constraint.elements
-                ),
-                "referred_column_0_N_name": "_".join(
-                    fk.column.name for fk in constraint.elements
-                ),
-                "referred_column_0_label": constraint.elements[0]
-                .column.label(constraint.elements[0].column.name)
-                .name,
-                "referred_fk.column_0N_label": "".join(
-                    fk.column.label(fk.column.name).name for fk in constraint.elements
-                ),
-                "referred_fk.column_0_N_label": "_".join(
-                    fk.column.label(fk.column.name).name for fk in constraint.elements
-                ),
-                "referred_fk.column_0_key": constraint.elements[0].column.key,
-                "referred_fk.column_0N_key": "".join(
-                    fk.column.key for fk in constraint.elements if fk.column.key
-                ),
-                "referred_fk.column_0_N_key": "_".join(
-                    fk.column.key for fk in constraint.elements if fk.column.key
-                ),
-            }
-        )
-    else:
-        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
     try:
         convention: str = table.metadata.naming_convention[key]
@@ -145,12 +102,8 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
         return False
 
 
-def render_callable(
-    name: str,
-    *args: object,
-    kwargs: Mapping[str, object] | None = None,
-    indentation: str = "",
-) -> str:
+def render_callable(name: str, *args: object, kwargs: (Mapping[str, object] |
+    None)=None, indentation: str='') ->str:
     """
     Render a function call.
 
@@ -161,19 +114,18 @@ def render_callable(
         this value used as the indentation
 
     """
+    arg_strs = [str(arg) for arg in args]
+    
     if kwargs:
-        args += tuple(f"{key}={value}" for key, value in kwargs.items())
-
+        kwarg_strs = [f"{k}={v}" for k, v in kwargs.items()]
+        arg_strs.extend(kwarg_strs)
+    
     if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
+        args_joined = (',\n' + indentation).join(arg_strs)
+        return f"{name}(\n{indentation}{args_joined}\n)"
     else:
-        prefix = suffix = ""
-        delimiter = ", "
-
-    rendered_args = delimiter.join(str(arg) for arg in args)
-    return f"{name}({prefix}{rendered_args}{suffix})"
+        args_joined = ', '.join(arg_strs)
+        return f"{name}({args_joined})"
 
 
 def qualified_table_name(table: Table) -> str:
@@ -194,10 +146,10 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
     for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
         sequence += match.group(1)
         if match.group(2) == '"':
-            in_quotes = not in_quotes
+            pass
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
+                pass
             else:
                 schema, sequence = sequence, ""
 
