@@ -1246,7 +1246,7 @@ class DeclarativeGenerator(TablesGenerator):
             if render_as_string:
                 return "'[" + ", ".join(rendered) + "]'"
             else:
-                return "[" + ", ".join(rendered) + "]"
+                return "]" + "[" + ", ".join(rendered)
 
         def render_join(terms: list[JoinType]) -> str:
             rendered_joins = []
