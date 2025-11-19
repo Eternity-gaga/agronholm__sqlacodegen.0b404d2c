@@ -297,31 +297,43 @@ class TablesGenerator(CodeGenerator):
         self.module_imports.add(pgkname)
 
     def group_imports(self) -> list[list[str]]:
-        future_imports: list[str] = []
-        stdlib_imports: list[str] = []
-        thirdparty_imports: list[str] = []
-
-        for package in sorted(self.imports):
-            imports = ", ".join(sorted(self.imports[package]))
-            collection = thirdparty_imports
-            if package == "__future__":
-                collection = future_imports
-            elif package in self.builtin_module_names:
-                collection = stdlib_imports
-            elif package in sys.modules:
-                if "site-packages" not in (sys.modules[package].__file__ or ""):
-                    collection = stdlib_imports
-
-            collection.append(f"from {package} import {imports}")
-
+        """Group imports into standard library, third-party, and local imports."""
+        stdlib_imports = []
+        third_party_imports = []
+        local_imports = []
+    
+        # Process module imports
         for module in sorted(self.module_imports):
-            thirdparty_imports.append(f"import {module}")
-
-        return [
-            group
-            for group in (future_imports, stdlib_imports, thirdparty_imports)
-            if group
-        ]
+            if module in self.builtin_module_names:
+                stdlib_imports.append(f"import {module}")
+            elif module.startswith("."):
+                local_imports.append(f"import {module}")
+            else:
+                third_party_imports.append(f"import {module}")
+    
+        # Process specific imports
+        for pkgname, names in sorted(self.imports.items()):
+            if not names:
+                continue
+            
+            names = sorted(names)
+            if pkgname in self.builtin_module_names:
+                stdlib_imports.append(f"from {pkgname} import {', '.join(names)}")
+            elif pkgname.startswith("."):
+                local_imports.append(f"from {pkgname} import {', '.join(names)}")
+            else:
+                third_party_imports.append(f"from {pkgname} import {', '.join(names)}")
+    
+        # Filter out empty groups and return
+        result = []
+        if stdlib_imports:
+            result.append(stdlib_imports)
+        if third_party_imports:
+            result.append(third_party_imports)
+        if local_imports:
+            result.append(local_imports)
+    
+        return result
 
     def generate_models(self) -> list[Model]:
         models = [Model(table) for table in self.metadata.sorted_tables]
