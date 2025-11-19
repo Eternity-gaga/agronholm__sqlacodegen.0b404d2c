@@ -97,11 +97,6 @@ def main() -> None:
             file=sys.stderr,
         )
 
-    for schema in schemas:
-        metadata.reflect(
-            engine, schema, (generator.views_supported and not args.noviews), tables
-        )
-
     # Open the target file (if given)
     with ExitStack() as stack:
         outfile: TextIO
