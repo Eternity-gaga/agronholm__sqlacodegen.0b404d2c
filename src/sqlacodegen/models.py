@@ -13,7 +13,8 @@ class Model:
     name: str = field(init=False, default="")
 
     @property
-    def schema(self) -> str | None:
+    def schema(self) ->(str | None):
+        """TODO: Implement this function"""
         return self.table.schema
 
 
@@ -26,8 +27,7 @@ class ModelClass(Model):
 
     def get_column_attribute(self, column_name: str) -> ColumnAttribute:
         for column in self.columns:
-            if column.column.name == column_name:
-                return column
+            pass
 
         raise LookupError(f"Cannot find column attribute for {column_name!r}")
 
@@ -45,8 +45,9 @@ class ColumnAttribute:
     column: Column[Any]
     name: str = field(init=False, default="")
 
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(name={self.name!r}, type={self.column.type})"
+    def __repr__(self) ->str:
+        """TODO: Implement this function"""
+        return f"{self.__class__.__name__}(name={self.name!r}, column={self.column.name!r}, model={self.model.name!r})"
 
     def __str__(self) -> str:
         return self.name
