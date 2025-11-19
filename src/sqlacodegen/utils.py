@@ -197,8 +197,8 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
             in_quotes = not in_quotes
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
-            else:
                 schema, sequence = sequence, ""
+            else:
+                sequence += "."
 
     return schema, sequence
