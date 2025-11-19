@@ -1396,7 +1396,6 @@ class SQLModelGenerator(DeclarativeGenerator):
             self.add_literal_import("sqlmodel", "Field")
 
     def collect_imports_for_model(self, model: Model) -> None:
-        super(DeclarativeGenerator, self).collect_imports_for_model(model)
         if isinstance(model, ModelClass):
             for column_attr in model.columns:
                 if column_attr.column.nullable:
@@ -1412,6 +1411,7 @@ class SQLModelGenerator(DeclarativeGenerator):
                     RelationshipType.MANY_TO_MANY,
                 ):
                     self.add_literal_import("typing", "List")
+        super(DeclarativeGenerator, self).collect_imports_for_model(model)
 
     def collect_imports_for_column(self, column: Column[Any]) -> None:
         super().collect_imports_for_column(column)
