@@ -45,8 +45,9 @@ class ColumnAttribute:
     column: Column[Any]
     name: str = field(init=False, default="")
 
-    def __repr__(self) -> str:
-        return f"{self.__class__.__name__}(name={self.name!r}, type={self.column.type})"
+    def __repr__(self) ->str:
+        """TODO: Implement this function"""
+        return f"{self.__class__.__name__}(name={self.name!r}, column={self.column.name!r}, model={self.model.name!r})"
 
     def __str__(self) -> str:
         return self.name
