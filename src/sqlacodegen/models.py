@@ -24,12 +24,12 @@ class ModelClass(Model):
     parent_class: ModelClass | None = None
     children: list[ModelClass] = field(default_factory=list)
 
-    def get_column_attribute(self, column_name: str) -> ColumnAttribute:
+    def get_column_attribute(self, column_name: str) ->ColumnAttribute:
+        """TODO: Implement this function"""
         for column in self.columns:
-            if column.column.name == column_name:
+            if column.name == column_name:
                 return column
-
-        raise LookupError(f"Cannot find column attribute for {column_name!r}")
+        raise ValueError(f"Column '{column_name}' not found in model")
 
 
 class RelationshipType(Enum):
