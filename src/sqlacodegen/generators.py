@@ -302,7 +302,6 @@ class TablesGenerator(CodeGenerator):
         thirdparty_imports: list[str] = []
 
         for package in sorted(self.imports):
-            imports = ", ".join(sorted(self.imports[package]))
             collection = thirdparty_imports
             if package == "__future__":
                 collection = future_imports
@@ -310,7 +309,7 @@ class TablesGenerator(CodeGenerator):
                 collection = stdlib_imports
             elif package in sys.modules:
                 if "site-packages" not in (sys.modules[package].__file__ or ""):
-                    collection = stdlib_imports
+                    pass
 
             collection.append(f"from {package} import {imports}")
 
