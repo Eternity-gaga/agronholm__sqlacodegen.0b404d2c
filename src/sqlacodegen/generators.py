@@ -556,12 +556,9 @@ class TablesGenerator(CodeGenerator):
             return coltype.__class__.__name__
 
     def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
-        def add_fk_options(*opts: Any) -> None:
-            args.extend(repr(opt) for opt in opts)
-            for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
-                value = getattr(constraint, attr, None)
-                if value:
-                    kwargs[attr] = repr(value)
+        def add_fk_options(*opts: Any) ->None:
+            """Add foreign key column options to the constraint arguments"""
+            args.extend(opts)
 
         args: list[str] = []
         kwargs: dict[str, Any] = {}
