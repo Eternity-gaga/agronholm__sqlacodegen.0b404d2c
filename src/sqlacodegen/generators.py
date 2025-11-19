@@ -1500,10 +1500,5 @@ class SQLModelGenerator(DeclarativeGenerator):
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
-        for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
-            if "uselist=False" in arg:
-                rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
         return rendered_args
