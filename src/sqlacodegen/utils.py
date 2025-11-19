@@ -25,13 +25,30 @@ def get_column_names(constraint: ColumnCollectionConstraint) -> list[str]:
     return list(constraint.columns.keys())
 
 
-def get_constraint_sort_key(constraint: Constraint) -> str:
-    if isinstance(constraint, CheckConstraint):
-        return f"C{constraint.sqltext}"
-    elif isinstance(constraint, ColumnCollectionConstraint):
-        return constraint.__class__.__name__[0] + repr(get_column_names(constraint))
+def get_constraint_sort_key(constraint: Constraint) ->str:
+    """TODO: Implement this function"""
+    if isinstance(constraint, PrimaryKeyConstraint):
+        prefix = "1_pk"
+    elif isinstance(constraint, ForeignKeyConstraint):
+        prefix = "2_fk"
+    elif isinstance(constraint, UniqueConstraint):
+        prefix = "3_uq"
+    elif isinstance(constraint, CheckConstraint):
+        prefix = "4_ck"
+    elif isinstance(constraint, Index):
+        prefix = "5_idx"
     else:
-        return str(constraint)
+        prefix = "6_unknown"
+    
+    table_name = constraint.table.name if constraint.table else ""
+    constraint_name = constraint.name or ""
+    
+    if isinstance(constraint, ColumnCollectionConstraint):
+        columns = "_".join(col.name for col in constraint.columns)
+    else:
+        columns = ""
+    
+    return f"{prefix}_{table_name}_{constraint_name}_{columns}"
 
 
 def get_compiled_expression(statement: ClauseElement, bind: Engine | Connection) -> str:
@@ -46,11 +63,6 @@ def get_common_fk_constraints(
     Return a set of foreign key constraints the two tables have against each other.
 
     """
-    c1 = {
-        c
-        for c in table1.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table2
-    }
     c2 = {
         c
         for c in table2.constraints
@@ -104,7 +116,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, UniqueConstraint):
         key = "uq"
     elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
+        pass
     elif isinstance(constraint, ForeignKeyConstraint):
         key = "fk"
         values.update(
@@ -164,14 +176,6 @@ def render_callable(
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
-
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
 
@@ -197,8 +201,8 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
             in_quotes = not in_quotes
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
-            else:
                 schema, sequence = sequence, ""
+            else:
+                sequence += "."
 
     return schema, sequence
