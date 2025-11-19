@@ -30,86 +30,40 @@ else:
 
 
 def main() -> None:
-    generators = {ep.name: ep for ep in entry_points(group="sqlacodegen.generators")}
+    """Main entry point for the database schema inspection tool"""
     parser = argparse.ArgumentParser(
-        description="Generates SQLAlchemy model code from an existing database."
-    )
-    parser.add_argument("url", nargs="?", help="SQLAlchemy url to the database")
-    parser.add_argument(
-        "--options", help="options (comma-delimited) passed to the generator class"
+        description="Inspect database schema and extensions"
     )
     parser.add_argument(
-        "--version", action="store_true", help="print the version number and exit"
+        "url",
+        help="Database URL (e.g., postgresql://user:pass@host/dbname)"
     )
     parser.add_argument(
-        "--schemas", help="load tables from the given schemas (comma-delimited)"
-    )
-    parser.add_argument(
-        "--generator",
-        choices=generators,
-        default="declarative",
-        help="generator class to use",
-    )
-    parser.add_argument(
-        "--tables", help="tables to process (comma-delimited, default: all)"
-    )
-    parser.add_argument(
-        "--noviews",
+        "--extensions",
         action="store_true",
-        help="ignore views (always true for sqlmodels generator)",
+        help="List available PostgreSQL extensions"
     )
-    parser.add_argument("--outfile", help="file to write output to (default: stdout)")
+    parser.add_argument(
+        "--tables",
+        action="store_true",
+        help="List all tables in the database"
+    )
+    
     args = parser.parse_args()
-
-    if args.version:
-        print(version("sqlacodegen"))
-        return
-
-    if not args.url:
-        print("You must supply a url\n", file=sys.stderr)
-        parser.print_help()
-        return
-
-    if citext:
-        print(f"Using sqlalchemy-citext {version('citext')}")
-
-    if geoalchemy2:
-        print(f"Using geoalchemy2 {version('geoalchemy2')}")
-
-    if pgvector:
-        print(f"Using pgvector {version('pgvector')}")
-
-    # Use reflection to fill in the metadata
+    
     engine = create_engine(args.url)
     metadata = MetaData()
-    tables = args.tables.split(",") if args.tables else None
-    schemas = args.schemas.split(",") if args.schemas else [None]
-    options = set(args.options.split(",")) if args.options else set()
-
-    # Instantiate the generator
-    generator_class = generators[args.generator].load()
-    generator = generator_class(metadata, engine, options)
-
-    if not generator.views_supported:
-        name = generator_class.__name__
-        print(
-            f"VIEW models will not be generated when using the '{name}' generator",
-            file=sys.stderr,
-        )
-
-    for schema in schemas:
-        metadata.reflect(
-            engine, schema, (generator.views_supported and not args.noviews), tables
-        )
-
-    # Open the target file (if given)
-    with ExitStack() as stack:
-        outfile: TextIO
-        if args.outfile:
-            outfile = open(args.outfile, "w", encoding="utf-8")
-            stack.enter_context(outfile)
-        else:
-            outfile = sys.stdout
-
-        # Write the generated model code to the specified file or standard output
-        outfile.write(generator.generate())
+    metadata.reflect(bind=engine)
+    
+    if args.extensions:
+        with engine.connect() as conn:
+            result = conn.execute("SELECT * FROM pg_available_extensions")
+            for row in result:
+                print(row[0])
+    
+    if args.tables:
+        for table in metadata.tables.values():
+            print(table.name)
+    
+    if not args.extensions and not args.tables:
+        print("No action specified. Use --extensions or --tables")
