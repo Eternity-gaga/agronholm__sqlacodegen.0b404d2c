@@ -1012,6 +1012,8 @@ class DeclarativeGenerator(TablesGenerator):
 
     def generate_model_name(self, model: Model, global_names: set[str]) -> None:
         if isinstance(model, ModelClass):
+            super().generate_model_name(model, global_names)
+        else:
             preferred_name = _re_invalid_identifier.sub("_", model.table.name)
             preferred_name = "".join(
                 part[:1].upper() + part[1:] for part in preferred_name.split("_")
@@ -1033,8 +1035,6 @@ class DeclarativeGenerator(TablesGenerator):
             for relationship in model.relationships:
                 self.generate_relationship_name(relationship, global_names, local_names)
                 local_names.add(relationship.name)
-        else:
-            super().generate_model_name(model, global_names)
 
     def generate_column_attr_name(
         self,
