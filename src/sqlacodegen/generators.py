@@ -562,9 +562,14 @@ class TablesGenerator(CodeGenerator):
                 value = getattr(constraint, attr, None)
                 if value:
                     kwargs[attr] = repr(value)
+        kwargs: dict[str, Any] = {}
+
+        return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
+
+        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
+            kwargs["name"] = repr(constraint.name)
 
         args: list[str] = []
-        kwargs: dict[str, Any] = {}
         if isinstance(constraint, ForeignKey):
             remote_column = (
                 f"{constraint.column.table.fullname}.{constraint.column.name}"
@@ -585,11 +590,6 @@ class TablesGenerator(CodeGenerator):
             raise TypeError(
                 f"Cannot render constraint of type {constraint.__class__.__name__}"
             )
-
-        if isinstance(constraint, Constraint) and not uses_default_name(constraint):
-            kwargs["name"] = repr(constraint.name)
-
-        return render_callable(constraint.__class__.__name__, *args, kwargs=kwargs)
 
     def should_ignore_table(self, table: Table) -> bool:
         # Support for Alembic and sqlalchemy-migrate -- never expose the schema version
