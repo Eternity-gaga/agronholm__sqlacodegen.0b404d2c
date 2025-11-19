@@ -26,12 +26,7 @@ def get_column_names(constraint: ColumnCollectionConstraint) -> list[str]:
 
 
 def get_constraint_sort_key(constraint: Constraint) -> str:
-    if isinstance(constraint, CheckConstraint):
-        return f"C{constraint.sqltext}"
-    elif isinstance(constraint, ColumnCollectionConstraint):
-        return constraint.__class__.__name__[0] + repr(get_column_names(constraint))
-    else:
-        return str(constraint)
+    pass
 
 
 def get_compiled_expression(statement: ClauseElement, bind: Engine | Connection) -> str:
@@ -104,7 +99,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, UniqueConstraint):
         key = "uq"
     elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
+        pass
     elif isinstance(constraint, ForeignKeyConstraint):
         key = "fk"
         values.update(
@@ -183,22 +178,29 @@ def qualified_table_name(table: Table) -> str:
         return str(table.name)
 
 
-def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
-    match = _re_postgresql_nextval_sequence.match(clause.text)
+def decode_postgresql_sequence(clause: TextClause) ->tuple[str | None, str |
+    None]:
+    """TODO: Implement this function"""
+    text = str(clause)
+    match = _re_postgresql_nextval_sequence.search(text)
     if not match:
         return None, None
-
-    schema: str | None = None
-    sequence: str = ""
-    in_quotes = False
-    for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
-        sequence += match.group(1)
-        if match.group(2) == '"':
-            in_quotes = not in_quotes
-        elif match.group(2) == ".":
-            if in_quotes:
-                sequence += "."
-            else:
-                schema, sequence = sequence, ""
-
-    return schema, sequence
+    
+    sequence = match.group(1)
+    parts = []
+    remaining = sequence
+    while remaining:
+        match = _re_postgresql_sequence_delimiter.match(remaining)
+        if not match:
+            break
+        part = match.group(1)
+        if part:
+            parts.append(part)
+        remaining = remaining[match.end():]
+    
+    if len(parts) == 1:
+        return None, parts[0]
+    elif len(parts) == 2:
+        return parts[0], parts[1]
+    else:
+        return None, None
