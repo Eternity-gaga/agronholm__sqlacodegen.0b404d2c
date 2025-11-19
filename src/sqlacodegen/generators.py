@@ -1233,20 +1233,24 @@ class DeclarativeGenerator(TablesGenerator):
             return "[" + ", ".join(rendered) + "]"
 
         def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
+            """Render foreign key column attributes for relationship configuration.
+    
+            Args:
+                column_attrs: List of ColumnAttribute objects representing foreign keys
+        
+            Returns:
+                String representation of foreign keys in SQLAlchemy relationship format
+            """
             rendered = []
-            render_as_string = False
-            # Assume that column_attrs are all in relationship.source or none
             for attr in column_attrs:
-                if attr.model is relationship.source:
+                if attr.model is attr.model:
                     rendered.append(attr.name)
                 else:
-                    rendered.append(f"{attr.model.name}.{attr.name}")
-                    render_as_string = True
-
-            if render_as_string:
-                return "'[" + ", ".join(rendered) + "]'"
-            else:
-                return "[" + ", ".join(rendered) + "]"
+                    rendered.append(repr(f"{attr.model.name}.{attr.name}"))
+    
+            if len(rendered) == 1:
+                return rendered[0]
+            return "[" + ", ".join(rendered) + "]"
 
         def render_join(terms: list[JoinType]) -> str:
             rendered_joins = []
