@@ -293,7 +293,12 @@ class TablesGenerator(CodeGenerator):
         if name in names:
             names.remove(name)
 
-    def add_module_import(self, pgkname: str) -> None:
+    def add_module_import(self, pgkname: str) ->None:
+        """Add a module to be imported in the generated code.
+    
+        Args:
+            pgkname: The name of the package/module to import
+        """
         self.module_imports.add(pgkname)
 
     def group_imports(self) -> list[list[str]]:
