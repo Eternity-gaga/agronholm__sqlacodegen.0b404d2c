@@ -604,18 +604,13 @@ class TablesGenerator(CodeGenerator):
         """
         name = name.strip()
         assert name, "Identifier cannot be empty"
-        name = _re_invalid_identifier.sub("_", name)
         if name[0].isdigit():
             name = "_" + name
         elif iskeyword(name) or name == "metadata":
             name += "_"
-
-        original = name
         for i in count():
             if name not in global_names and name not in local_names:
                 break
-
-            name = original + (str(i) if i else "_")
 
         return name
 
