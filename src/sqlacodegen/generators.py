@@ -439,9 +439,6 @@ class TablesGenerator(CodeGenerator):
             for i in column.table.indexes
         )
 
-        if show_name:
-            args.append(repr(column.name))
-
         # Render the column type if there are no foreign keys on it or any of them
         # points back to itself
         if not dedicated_fks or any(fk.column is column for fk in dedicated_fks):
@@ -457,16 +454,10 @@ class TablesGenerator(CodeGenerator):
             kwargs["key"] = column.key
         if is_primary:
             kwargs["primary_key"] = True
-        if not column.nullable and not is_sole_pk and is_table:
-            kwargs["nullable"] = False
 
         if is_unique:
             column.unique = True
             kwargs["unique"] = True
-        if has_index:
-            column.index = True
-            kwarg.append("index")
-            kwargs["index"] = True
 
         if isinstance(column.server_default, DefaultClause):
             kwargs["server_default"] = render_callable(
@@ -476,16 +467,10 @@ class TablesGenerator(CodeGenerator):
             expression = str(column.server_default.sqltext)
 
             computed_kwargs = {}
-            if column.server_default.persisted is not None:
-                computed_kwargs["persisted"] = column.server_default.persisted
 
             args.append(
                 render_callable("Computed", repr(expression), kwargs=computed_kwargs)
             )
-        elif isinstance(column.server_default, Identity):
-            args.append(repr(column.server_default))
-        elif column.server_default:
-            kwargs["server_default"] = repr(column.server_default)
 
         comment = getattr(column, "comment", None)
         if comment:
