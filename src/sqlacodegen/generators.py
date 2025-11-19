@@ -120,7 +120,7 @@ class CodeGenerator(metaclass=ABCMeta):
 
 
 @dataclass(eq=False)
-class TablesGenerator(CodeGenerator):
+class TablesGenerator():
     valid_options: ClassVar[set[str]] = {"noindexes", "noconstraints", "nocomments"}
     builtin_module_names: ClassVar[set[str]] = set(sys.builtin_module_names) | {
         "dataclasses"
