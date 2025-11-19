@@ -1355,7 +1355,7 @@ class DataclassGenerator(DeclarativeGenerator):
         )
 
 
-class SQLModelGenerator(DeclarativeGenerator):
+class SQLModelGenerator():
     def __init__(
         self,
         metadata: MetaData,
