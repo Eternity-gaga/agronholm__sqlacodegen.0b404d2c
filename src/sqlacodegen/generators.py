@@ -1105,39 +1105,25 @@ class DeclarativeGenerator(TablesGenerator):
         return "\n\n\n".join(rendered)
 
     def render_class(self, model: ModelClass) -> str:
-        sections: list[str] = []
-
-        # Render class variables / special declarations
-        class_vars: str = self.render_class_variables(model)
-        if class_vars:
-            sections.append(class_vars)
-
-        # Render column attributes
-        rendered_column_attributes: list[str] = []
-        for nullable in (False, True):
-            for column_attr in model.columns:
-                if column_attr.column.nullable is nullable:
-                    rendered_column_attributes.append(
-                        self.render_column_attribute(column_attr)
-                    )
-
-        if rendered_column_attributes:
-            sections.append("\n".join(rendered_column_attributes))
-
-        # Render relationship attributes
-        rendered_relationship_attributes: list[str] = [
-            self.render_relationship(relationship)
-            for relationship in model.relationships
+        """Render a SQLAlchemy model class with its attributes and relationships."""
+        lines = [
+            self.render_class_declaration(model),
+            self.indentation + self.render_class_variables(model),
         ]
 
-        if rendered_relationship_attributes:
-            sections.append("\n".join(rendered_relationship_attributes))
+        # Render column attributes
+        for column_attr in model.columns:
+            lines.append(self.indentation + self.render_column_attribute(column_attr))
 
-        declaration = self.render_class_declaration(model)
-        rendered_sections = "\n\n".join(
-            indent(section, self.indentation) for section in sections
-        )
-        return f"{declaration}\n{rendered_sections}"
+        # Render relationship attributes
+        for relationship in model.relationships:
+            lines.append(self.indentation + self.render_relationship(relationship))
+
+        # Handle empty classes
+        if len(lines) == 2 and not lines[1].strip():
+            lines[1] = self.indentation + "pass"
+
+        return "\n".join(lines)
 
     def render_class_declaration(self, model: ModelClass) -> str:
         parent_class_name = (
