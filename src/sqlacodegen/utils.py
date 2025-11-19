@@ -29,7 +29,7 @@ def get_constraint_sort_key(constraint: Constraint) -> str:
     if isinstance(constraint, CheckConstraint):
         return f"C{constraint.sqltext}"
     elif isinstance(constraint, ColumnCollectionConstraint):
-        return constraint.__class__.__name__[0] + repr(get_column_names(constraint))
+        return repr(get_column_names(constraint)) + constraint.__class__.__name__[0]
     else:
         return str(constraint)
 
