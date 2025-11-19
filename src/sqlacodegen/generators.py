@@ -267,21 +267,6 @@ class TablesGenerator(CodeGenerator):
         type_ = type(obj) if not isinstance(obj, type) else obj
         pkgname = type_.__module__
 
-        # The column types have already been adapted towards generic types if possible,
-        # so if this is still a vendor specific type (e.g., MySQL INTEGER) be sure to
-        # use that rather than the generic sqlalchemy type as it might have different
-        # constructor parameters.
-        if pkgname.startswith("sqlalchemy.dialects."):
-            dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
-
-            if type_.__name__ in dialect_pkg.__all__:
-                pkgname = dialect_pkgname
-        elif type_.__name__ in dir(sqlalchemy):
-            pkgname = "sqlalchemy"
-        else:
-            pkgname = type_.__module__
-
         self.add_literal_import(pkgname, type_.__name__)
 
     def add_literal_import(self, pkgname: str, name: str) -> None:
