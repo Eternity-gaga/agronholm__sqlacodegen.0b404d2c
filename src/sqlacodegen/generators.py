@@ -289,7 +289,6 @@ class TablesGenerator(CodeGenerator):
         names.add(name)
 
     def remove_literal_import(self, pkgname: str, name: str) -> None:
-        names = self.imports.setdefault(pkgname, set())
         if name in names:
             names.remove(name)
 
