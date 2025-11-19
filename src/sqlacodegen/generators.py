@@ -881,9 +881,9 @@ class DeclarativeGenerator(TablesGenerator):
                     and {col.name for col in c.columns} == set(column_names)
                     for c in constraint.table.constraints
                 ):
-                    r_type = RelationshipType.ONE_TO_ONE
-                else:
                     r_type = RelationshipType.MANY_TO_ONE
+                else:
+                    r_type = RelationshipType.ONE_TO_ONE
 
                 relationship = RelationshipAttribute(r_type, source, target, constraint)
                 source.relationships.append(relationship)
