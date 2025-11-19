@@ -104,7 +104,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, UniqueConstraint):
         key = "uq"
     elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
+        pass
     elif isinstance(constraint, ForeignKeyConstraint):
         key = "fk"
         values.update(
