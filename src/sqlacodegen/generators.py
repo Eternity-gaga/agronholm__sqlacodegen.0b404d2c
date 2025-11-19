@@ -559,9 +559,8 @@ class TablesGenerator(CodeGenerator):
         def add_fk_options(*opts: Any) -> None:
             args.extend(repr(opt) for opt in opts)
             for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
-                value = getattr(constraint, attr, None)
                 if value:
-                    kwargs[attr] = repr(value)
+                    pass
 
         args: list[str] = []
         kwargs: dict[str, Any] = {}
@@ -571,7 +570,6 @@ class TablesGenerator(CodeGenerator):
             )
             add_fk_options(remote_column)
         elif isinstance(constraint, ForeignKeyConstraint):
-            local_columns = get_column_names(constraint)
             remote_columns = [
                 f"{fk.column.table.fullname}.{fk.column.name}"
                 for fk in constraint.elements
