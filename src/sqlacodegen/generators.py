@@ -324,20 +324,78 @@ class TablesGenerator(CodeGenerator):
         ]
 
     def generate_models(self) -> list[Model]:
-        models = [Model(table) for table in self.metadata.sorted_tables]
+        """Generate model representations for all tables in the metadata.
+    
+        Returns:
+            A list of Model objects representing the database tables.
+        """
+        models_by_table_name: dict[str, Model] = {}
+        links: defaultdict[str, list[Model]] = defaultdict(lambda: [])
 
-        # Collect the imports
-        self.collect_imports(models)
+        for table in self.metadata.sorted_tables:
+            qualified_name = qualified_table_name(table)
 
-        # Generate names for models
-        global_names = {
-            name for namespace in self.imports.values() for name in namespace
-        }
-        for model in models:
+            # Handle association tables (link tables with exactly two foreign keys)
+            fk_constraints = sorted(
+                table.foreign_key_constraints, key=get_constraint_sort_key
+            )
+            if len(fk_constraints) == 2 and all(col.foreign_keys for col in table.columns):
+                model = models_by_table_name[qualified_name] = Model(table)
+                tablename = fk_constraints[0].elements[0].column.table.name
+                links[tablename].append(model)
+                continue
+
+            # Create basic Model for tables without primary key, ModelClass for others
+            if not table.primary_key:
+                models_by_table_name[qualified_name] = Model(table)
+            else:
+                model = ModelClass(table)
+                models_by_table_name[qualified_name] = model
+
+                # Add column attributes
+                for column in table.c:
+                    column_attr = ColumnAttribute(model, column)
+                    model.columns.append(column_attr)
+
+        # Add relationships between models
+        for model in models_by_table_name.values():
+            if isinstance(model, ModelClass):
+                self.generate_relationships(
+                    model, models_by_table_name, links[model.table.name]
+                )
+
+        # Handle inheritance if not disabled
+        if "nojoined" not in self.options:
+            for model in list(models_by_table_name.values()):
+                if not isinstance(model, ModelClass):
+                    continue
+
+                pk_column_names = {col.name for col in model.table.primary_key.columns}
+                for constraint in model.table.foreign_key_constraints:
+                    if set(get_column_names(constraint)) == pk_column_names:
+                        target = models_by_table_name[
+                            qualified_table_name(constraint.elements[0].column.table)
+                        ]
+                        if isinstance(target, ModelClass):
+                            model.parent_class = target
+                            target.children.append(model)
+
+        # Fall back to basic metadata if no ModelClass instances were created
+        if not any(
+            isinstance(model, ModelClass) for model in models_by_table_name.values()
+        ):
+            super().generate_base()
+
+        # Collect required imports
+        self.collect_imports(models_by_table_name.values())
+
+        # Generate unique names for all models
+        global_names = {name for namespace in self.imports.values() for name in namespace}
+        for model in models_by_table_name.values():
             self.generate_model_name(model, global_names)
             global_names.add(model.name)
 
-        return models
+        return list(models_by_table_name.values())
 
     def generate_model_name(self, model: Model, global_names: set[str]) -> None:
         preferred_name = f"t_{model.table.name}"
