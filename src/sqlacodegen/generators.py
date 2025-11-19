@@ -368,21 +368,6 @@ class TablesGenerator(CodeGenerator):
             # Table.columns
             args.append(self.render_column(column, True, is_table=True))
 
-        for constraint in sorted(table.constraints, key=get_constraint_sort_key):
-            if uses_default_name(constraint):
-                if isinstance(constraint, PrimaryKeyConstraint):
-                    continue
-                elif isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint)):
-                    if len(constraint.columns) == 1:
-                        continue
-
-            args.append(self.render_constraint(constraint))
-
-        for index in sorted(table.indexes, key=lambda i: i.name):
-            # One-column indexes should be rendered as index=True on columns
-            if len(index.columns) > 1 or not uses_default_name(index):
-                args.append(self.render_index(index))
-
         if table.schema:
             kwargs["schema"] = repr(table.schema)
 
