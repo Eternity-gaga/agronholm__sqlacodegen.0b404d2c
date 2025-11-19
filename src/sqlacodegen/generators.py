@@ -558,10 +558,6 @@ class TablesGenerator(CodeGenerator):
     def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
         def add_fk_options(*opts: Any) -> None:
             args.extend(repr(opt) for opt in opts)
-            for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
-                value = getattr(constraint, attr, None)
-                if value:
-                    kwargs[attr] = repr(value)
 
         args: list[str] = []
         kwargs: dict[str, Any] = {}
