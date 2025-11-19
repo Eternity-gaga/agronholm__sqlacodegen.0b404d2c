@@ -864,15 +864,6 @@ class DeclarativeGenerator(TablesGenerator):
                 qualified_table_name(constraint.elements[0].column.table)
             ]
             if isinstance(target, ModelClass):
-                if "nojoined" not in self.options:
-                    if set(get_column_names(constraint)) == pk_column_names:
-                        parent = models_by_table_name[
-                            qualified_table_name(constraint.elements[0].column.table)
-                        ]
-                        if isinstance(parent, ModelClass):
-                            source.parent_class = parent
-                            parent.children.append(source)
-                            continue
 
                 # Add uselist=False to One-to-One relationships
                 column_names = get_column_names(constraint)
@@ -909,8 +900,6 @@ class DeclarativeGenerator(TablesGenerator):
 
                 # Generate the opposite end of the relationship in the target class
                 if "nobidi" not in self.options:
-                    if r_type is RelationshipType.MANY_TO_ONE:
-                        r_type = RelationshipType.ONE_TO_MANY
 
                     reverse_relationship = RelationshipAttribute(
                         r_type,
@@ -968,8 +957,6 @@ class DeclarativeGenerator(TablesGenerator):
                 if source is target:
                     both_relationships = [relationship]
                     reverse_flags = [False, True]
-                    if reverse_relationship:
-                        both_relationships.append(reverse_relationship)
 
                     for relationship, reverse in zip(both_relationships, reverse_flags):
                         if (
