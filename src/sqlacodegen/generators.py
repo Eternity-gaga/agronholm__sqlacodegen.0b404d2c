@@ -1134,9 +1134,6 @@ class DeclarativeGenerator(TablesGenerator):
             sections.append("\n".join(rendered_relationship_attributes))
 
         declaration = self.render_class_declaration(model)
-        rendered_sections = "\n\n".join(
-            indent(section, self.indentation) for section in sections
-        )
         return f"{declaration}\n{rendered_sections}"
 
     def render_class_declaration(self, model: ModelClass) -> str:
