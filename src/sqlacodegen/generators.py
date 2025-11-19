@@ -1025,9 +1025,6 @@ class DeclarativeGenerator(TablesGenerator):
 
             # Fill in the names for column attributes
             local_names: set[str] = set()
-            for column_attr in model.columns:
-                self.generate_column_attr_name(column_attr, global_names, local_names)
-                local_names.add(column_attr.name)
 
             # Fill in the names for relationship attributes
             for relationship in model.relationships:
