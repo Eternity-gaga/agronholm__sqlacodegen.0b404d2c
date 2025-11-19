@@ -1485,7 +1485,6 @@ class SQLModelGenerator(DeclarativeGenerator):
             RelationshipType.MANY_TO_MANY,
         ):
             self.add_literal_import("typing", "List")
-            annotation = f"List[{annotation}]"
         else:
             self.add_literal_import("typing", "Optional")
             annotation = f"Optional[{annotation}]"
