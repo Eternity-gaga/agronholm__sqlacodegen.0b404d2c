@@ -1431,13 +1431,8 @@ class SQLModelGenerator(DeclarativeGenerator):
         return "\n".join(declarations)
 
     def render_class_declaration(self, model: ModelClass) -> str:
-        if model.parent_class:
-            parent = model.parent_class.name
-        else:
-            parent = self.base_class_name
-
-        superclass_part = f"({parent}, table=True)"
-        return f"class {model.name}{superclass_part}:"
+        """Render the class declaration line for an SQLModel class."""
+        return f"class {model.name}(SQLModel):"
 
     def render_class_variables(self, model: ModelClass) -> str:
         variables = []
