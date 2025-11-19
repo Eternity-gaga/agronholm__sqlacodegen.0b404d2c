@@ -346,10 +346,6 @@ class TablesGenerator(CodeGenerator):
     def render_module_variables(self, models: list[Model]) -> str:
         declarations = self.base.declarations
 
-        if any(not isinstance(model, ModelClass) for model in models):
-            if self.base.table_metadata_declaration is not None:
-                declarations.append(self.base.table_metadata_declaration)
-
         return "\n".join(declarations)
 
     def render_models(self, models: list[Model]) -> str:
@@ -1146,7 +1142,18 @@ class DeclarativeGenerator(TablesGenerator):
         return f"class {model.name}({parent_class_name}):"
 
     def render_class_variables(self, model: ModelClass) -> str:
-        variables = [f"__tablename__ = {model.table.name!r}"]
+        """Render class-level variables for SQLAlchemy model classes.
+    
+        Args:
+            model: The model class to render variables for
+        
+        Returns:
+            A string containing the rendered class variables
+        """
+        variables = []
+
+        if model.table.name != model.name.lower():
+            variables.append(f"__tablename__ = {model.table.name!r}")
 
         # Render constraints and indexes as __table_args__
         table_args = self.render_table_args(model.table)
@@ -1444,9 +1451,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
         if model.table.name != model.name.lower():
             variables.append(f"__tablename__ = {model.table.name!r}")
-
-        # Render constraints and indexes as __table_args__
-        table_args = self.render_table_args(model.table)
         if table_args:
             variables.append(f"__table_args__ = {table_args}")
 
@@ -1495,8 +1499,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_relationship_args(self, arguments: str) -> list[str]:
         argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
