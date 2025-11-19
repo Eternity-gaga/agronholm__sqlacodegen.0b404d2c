@@ -104,7 +104,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, UniqueConstraint):
         key = "uq"
     elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
+        pass
     elif isinstance(constraint, ForeignKeyConstraint):
         key = "fk"
         values.update(
@@ -164,14 +164,6 @@ def render_callable(
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
 
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
-
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
 
@@ -197,8 +189,8 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
             in_quotes = not in_quotes
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
-            else:
                 schema, sequence = sequence, ""
+            else:
+                sequence += "."
 
     return schema, sequence

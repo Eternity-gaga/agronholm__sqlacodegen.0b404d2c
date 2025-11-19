@@ -344,7 +344,6 @@ class TablesGenerator(CodeGenerator):
         model.name = self.find_free_name(preferred_name, global_names)
 
     def render_module_variables(self, models: list[Model]) -> str:
-        declarations = self.base.declarations
 
         if any(not isinstance(model, ModelClass) for model in models):
             if self.base.table_metadata_declaration is not None:
@@ -1501,8 +1500,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
         rendered_args: list[str] = []
         for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
             if "uselist=False" in arg:
                 rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
