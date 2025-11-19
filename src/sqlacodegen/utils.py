@@ -176,11 +176,11 @@ def render_callable(
     return f"{name}({prefix}{rendered_args}{suffix})"
 
 
-def qualified_table_name(table: Table) -> str:
+def qualified_table_name(table: Table) ->str:
+    """Return the fully qualified name of the table (schema.table) if schema exists, otherwise just the table name"""
     if table.schema:
         return f"{table.schema}.{table.name}"
-    else:
-        return str(table.name)
+    return table.name
 
 
 def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | None]:
