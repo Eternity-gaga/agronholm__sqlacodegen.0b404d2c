@@ -284,9 +284,9 @@ class TablesGenerator(CodeGenerator):
 
         self.add_literal_import(pkgname, type_.__name__)
 
-    def add_literal_import(self, pkgname: str, name: str) -> None:
-        names = self.imports.setdefault(pkgname, set())
-        names.add(name)
+    def add_literal_import(self, pkgname: str, name: str) ->None:
+        """TODO: Implement this function"""
+        self.imports.setdefault(pkgname, set()).add(name)
 
     def remove_literal_import(self, pkgname: str, name: str) -> None:
         names = self.imports.setdefault(pkgname, set())
