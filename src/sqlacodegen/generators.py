@@ -1046,53 +1046,30 @@ class DeclarativeGenerator(TablesGenerator):
             column_attr.column.name, global_names, local_names
         )
 
-    def generate_relationship_name(
-        self,
-        relationship: RelationshipAttribute,
-        global_names: set[str],
-        local_names: set[str],
-    ) -> None:
-        # Self referential reverse relationships
-        preferred_name: str
-        if (
-            relationship.type
-            in (RelationshipType.ONE_TO_MANY, RelationshipType.ONE_TO_ONE)
-            and relationship.source is relationship.target
-            and relationship.backref
-            and relationship.backref.name
-        ):
-            preferred_name = relationship.backref.name + "_reverse"
-        else:
-            preferred_name = relationship.target.table.name
-
-            # If there's a constraint with a single column that ends with "_id", use the
-            # preceding part as the relationship name
-            if relationship.constraint:
-                is_source = relationship.source.table is relationship.constraint.table
-                if is_source or relationship.type not in (
-                    RelationshipType.ONE_TO_ONE,
-                    RelationshipType.ONE_TO_MANY,
-                ):
-                    column_names = [c.name for c in relationship.constraint.columns]
-                    if len(column_names) == 1 and column_names[0].endswith("_id"):
-                        preferred_name = column_names[0][:-3]
-
+    def generate_relationship_name(self, relationship: RelationshipAttribute,
+        global_names: set[str], local_names: set[str]) -> None:
+        """Generate a name for a relationship attribute that doesn't conflict with other names."""
+        target_name = relationship.target.name.lower()
+    
+        if relationship.type == RelationshipType.MANY_TO_MANY:
+            # For many-to-many, use plural form
             if "use_inflect" in self.options:
-                if relationship.type in (
-                    RelationshipType.ONE_TO_MANY,
-                    RelationshipType.MANY_TO_MANY,
-                ):
-                    inflected_name = self.inflect_engine.plural_noun(preferred_name)
-                    if inflected_name:
-                        preferred_name = inflected_name
-                else:
-                    inflected_name = self.inflect_engine.singular_noun(preferred_name)
-                    if inflected_name:
-                        preferred_name = inflected_name
-
-        relationship.name = self.find_free_name(
-            preferred_name, global_names, local_names
-        )
+                plural_name = self.inflect_engine.plural(target_name)
+                if plural_name:
+                    target_name = plural_name
+            else:
+                target_name = f"{target_name}s"
+        elif relationship.type == RelationshipType.ONE_TO_MANY:
+            # For one-to-many, also use plural form
+            if "use_inflect" in self.options:
+                plural_name = self.inflect_engine.plural(target_name)
+                if plural_name:
+                    target_name = plural_name
+            else:
+                target_name = f"{target_name}s"
+    
+        # Ensure the name is valid and doesn't conflict
+        relationship.name = self.find_free_name(target_name, global_names, local_names)
 
     def render_models(self, models: list[Model]) -> str:
         rendered: list[str] = []
