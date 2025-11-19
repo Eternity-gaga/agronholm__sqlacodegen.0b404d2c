@@ -106,6 +106,8 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
     elif isinstance(constraint, PrimaryKeyConstraint):
         key = "pk"
     elif isinstance(constraint, ForeignKeyConstraint):
+        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
+    else:
         key = "fk"
         values.update(
             {
@@ -135,8 +137,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
                 ),
             }
         )
-    else:
-        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
     try:
         convention: str = table.metadata.naming_convention[key]
@@ -163,14 +163,6 @@ def render_callable(
     """
     if kwargs:
         args += tuple(f"{key}={value}" for key, value in kwargs.items())
-
-    if indentation:
-        prefix = f"\n{indentation}"
-        suffix = "\n"
-        delimiter = f",\n{indentation}"
-    else:
-        prefix = suffix = ""
-        delimiter = ", "
 
     rendered_args = delimiter.join(str(arg) for arg in args)
     return f"{name}({prefix}{rendered_args}{suffix})"
