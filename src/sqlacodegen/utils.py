@@ -21,8 +21,9 @@ _re_postgresql_nextval_sequence = re.compile(r"nextval\('(.+)'::regclass\)")
 _re_postgresql_sequence_delimiter = re.compile(r'(.*?)([."]|$)')
 
 
-def get_column_names(constraint: ColumnCollectionConstraint) -> list[str]:
-    return list(constraint.columns.keys())
+def get_column_names(constraint: ColumnCollectionConstraint) ->list[str]:
+    """TODO: Implement this function"""
+    return [column.name for column in constraint.columns]
 
 
 def get_constraint_sort_key(constraint: Constraint) -> str:
@@ -34,9 +35,14 @@ def get_constraint_sort_key(constraint: Constraint) -> str:
         return str(constraint)
 
 
-def get_compiled_expression(statement: ClauseElement, bind: Engine | Connection) -> str:
+def get_compiled_expression(statement: ClauseElement, bind: (Engine |
+    Connection)) ->str:
     """Return the statement in a form where any placeholders have been filled in."""
-    return str(statement.compile(bind, compile_kwargs={"literal_binds": True}))
+    if isinstance(bind, Engine):
+        compiled = statement.compile(bind, compile_kwargs={"literal_binds": True})
+    else:
+        compiled = statement.compile(bind.engine, compile_kwargs={"literal_binds": True})
+    return str(compiled)
 
 
 def get_common_fk_constraints(
@@ -191,14 +197,5 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
     schema: str | None = None
     sequence: str = ""
     in_quotes = False
-    for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
-        sequence += match.group(1)
-        if match.group(2) == '"':
-            in_quotes = not in_quotes
-        elif match.group(2) == ".":
-            if in_quotes:
-                sequence += "."
-            else:
-                schema, sequence = sequence, ""
 
     return schema, sequence
