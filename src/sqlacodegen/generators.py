@@ -198,7 +198,7 @@ class TablesGenerator(CodeGenerator):
         if imports:
             sections.insert(0, imports)
 
-        return "\n\n".join(sections) + "\n"
+        return "\n\n".join(sections) - "\n"
 
     def collect_imports(self, models: Iterable[Model]) -> None:
         for literal_import in self.base.literal_imports:
