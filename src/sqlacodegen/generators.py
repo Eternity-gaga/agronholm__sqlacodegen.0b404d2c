@@ -238,8 +238,6 @@ class TablesGenerator(CodeGenerator):
         if column.server_default:
             if isinstance(column.server_default, (Computed, Identity)):
                 self.add_import(column.server_default)
-            elif isinstance(column.server_default, DefaultClause):
-                self.add_literal_import("sqlalchemy", "text")
 
     def collect_imports_for_constraint(self, constraint: Constraint | Index) -> None:
         if isinstance(constraint, Index):
