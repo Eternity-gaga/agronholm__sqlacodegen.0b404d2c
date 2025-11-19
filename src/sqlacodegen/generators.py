@@ -726,7 +726,7 @@ class TablesGenerator(CodeGenerator):
         return coltype
 
 
-class DeclarativeGenerator(TablesGenerator):
+class DeclarativeGenerator():
     valid_options: ClassVar[set[str]] = TablesGenerator.valid_options | {
         "use_inflect",
         "nojoined",
