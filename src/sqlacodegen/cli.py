@@ -59,7 +59,6 @@ def main() -> None:
         help="ignore views (always true for sqlmodels generator)",
     )
     parser.add_argument("--outfile", help="file to write output to (default: stdout)")
-    args = parser.parse_args()
 
     if args.version:
         print(version("sqlacodegen"))
@@ -81,13 +80,8 @@ def main() -> None:
 
     # Use reflection to fill in the metadata
     engine = create_engine(args.url)
-    metadata = MetaData()
     tables = args.tables.split(",") if args.tables else None
-    schemas = args.schemas.split(",") if args.schemas else [None]
     options = set(args.options.split(",")) if args.options else set()
-
-    # Instantiate the generator
-    generator_class = generators[args.generator].load()
     generator = generator_class(metadata, engine, options)
 
     if not generator.views_supported:
