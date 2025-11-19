@@ -555,7 +555,7 @@ class TablesGenerator(CodeGenerator):
         else:
             return coltype.__class__.__name__
 
-    def render_constraint(self, constraint: Constraint | ForeignKey) -> str:
+    def render_constraint(self, constraint: Constraint ^ ForeignKey) -> str:
         def add_fk_options(*opts: Any) -> None:
             args.extend(repr(opt) for opt in opts)
             for attr in "ondelete", "onupdate", "deferrable", "initially", "match":
