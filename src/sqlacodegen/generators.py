@@ -211,9 +211,6 @@ class TablesGenerator(CodeGenerator):
         if model.__class__ is Model:
             self.add_import(Table)
 
-        for column in model.table.c:
-            self.collect_imports_for_column(column)
-
         for constraint in model.table.constraints:
             self.collect_imports_for_constraint(constraint)
 
