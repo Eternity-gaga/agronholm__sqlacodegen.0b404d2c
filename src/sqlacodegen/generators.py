@@ -208,8 +208,6 @@ class TablesGenerator(CodeGenerator):
             self.collect_imports_for_model(model)
 
     def collect_imports_for_model(self, model: Model) -> None:
-        if model.__class__ is Model:
-            self.add_import(Table)
 
         for column in model.table.c:
             self.collect_imports_for_column(column)
