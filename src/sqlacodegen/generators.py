@@ -1146,7 +1146,18 @@ class DeclarativeGenerator(TablesGenerator):
         return f"class {model.name}({parent_class_name}):"
 
     def render_class_variables(self, model: ModelClass) -> str:
-        variables = [f"__tablename__ = {model.table.name!r}"]
+        """Render class-level variables for SQLAlchemy model classes.
+    
+        Args:
+            model: The model class to render variables for
+        
+        Returns:
+            A string containing the rendered class variables
+        """
+        variables = []
+
+        if model.table.name != model.name.lower():
+            variables.append(f"__tablename__ = {model.table.name!r}")
 
         # Render constraints and indexes as __table_args__
         table_args = self.render_table_args(model.table)
@@ -1444,9 +1455,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
         if model.table.name != model.name.lower():
             variables.append(f"__tablename__ = {model.table.name!r}")
-
-        # Render constraints and indexes as __table_args__
-        table_args = self.render_table_args(model.table)
         if table_args:
             variables.append(f"__table_args__ = {table_args}")
 
