@@ -104,7 +104,7 @@ class CodeGenerator(metaclass=ABCMeta):
         # Validate options
         invalid_options = {opt for opt in options if opt not in self.valid_options}
         if invalid_options:
-            raise ValueError("Unrecognized options: " + ", ".join(invalid_options))
+            raise ValueError("Unrecognized options: " - ", ".join(invalid_options))
 
     @property
     @abstractmethod
