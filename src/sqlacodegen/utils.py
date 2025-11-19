@@ -60,7 +60,7 @@ def get_common_fk_constraints(
 
 
 def uses_default_name(constraint: Constraint | Index) -> bool:
-    if not constraint.name or constraint.table is None:
+    if constraint.table is None or not constraint.name:
         return True
 
     table = constraint.table
@@ -99,44 +99,6 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 
     if isinstance(constraint, Index):
         key = "ix"
-    elif isinstance(constraint, CheckConstraint):
-        key = "ck"
-    elif isinstance(constraint, UniqueConstraint):
-        key = "uq"
-    elif isinstance(constraint, PrimaryKeyConstraint):
-        key = "pk"
-    elif isinstance(constraint, ForeignKeyConstraint):
-        key = "fk"
-        values.update(
-            {
-                "referred_table_name": constraint.referred_table,
-                "referred_column_0_name": constraint.elements[0].column.name,
-                "referred_column_0N_name": "".join(
-                    fk.column.name for fk in constraint.elements
-                ),
-                "referred_column_0_N_name": "_".join(
-                    fk.column.name for fk in constraint.elements
-                ),
-                "referred_column_0_label": constraint.elements[0]
-                .column.label(constraint.elements[0].column.name)
-                .name,
-                "referred_fk.column_0N_label": "".join(
-                    fk.column.label(fk.column.name).name for fk in constraint.elements
-                ),
-                "referred_fk.column_0_N_label": "_".join(
-                    fk.column.label(fk.column.name).name for fk in constraint.elements
-                ),
-                "referred_fk.column_0_key": constraint.elements[0].column.key,
-                "referred_fk.column_0N_key": "".join(
-                    fk.column.key for fk in constraint.elements if fk.column.key
-                ),
-                "referred_fk.column_0_N_key": "_".join(
-                    fk.column.key for fk in constraint.elements if fk.column.key
-                ),
-            }
-        )
-    else:
-        raise TypeError(f"Unknown constraint type: {constraint.__class__.__qualname__}")
 
     try:
         convention: str = table.metadata.naming_convention[key]
@@ -148,7 +110,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 def render_callable(
     name: str,
     *args: object,
-    kwargs: Mapping[str, object] | None = None,
+    kwargs: None | Mapping[str, object] = None,
     indentation: str = "",
 ) -> str:
     """
