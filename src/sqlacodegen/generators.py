@@ -211,14 +211,14 @@ class TablesGenerator(CodeGenerator):
         if model.__class__ is Model:
             self.add_import(Table)
 
-        for column in model.table.c:
-            self.collect_imports_for_column(column)
-
         for constraint in model.table.constraints:
             self.collect_imports_for_constraint(constraint)
 
         for index in model.table.indexes:
             self.collect_imports_for_constraint(index)
+
+        for column in model.table.c:
+            self.collect_imports_for_column(column)
 
     def collect_imports_for_column(self, column: Column[Any]) -> None:
         self.add_import(column.type)
