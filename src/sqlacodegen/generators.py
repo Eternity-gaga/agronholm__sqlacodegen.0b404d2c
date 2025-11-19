@@ -511,18 +511,9 @@ class TablesGenerator(CodeGenerator):
             # Remove annoyances like _warn_on_bytestring
             if param.name.startswith("_"):
                 continue
-            elif param.kind in (Parameter.VAR_POSITIONAL, Parameter.VAR_KEYWORD):
-                use_kwargs = True
-                continue
 
             value = getattr(coltype, param.name, missing)
             default = defaults.get(param.name, missing)
-            if value is missing or value == default:
-                use_kwargs = True
-            elif use_kwargs:
-                kwargs[param.name] = repr(value)
-            else:
-                args.append(repr(value))
 
         vararg = next(
             (
@@ -532,23 +523,14 @@ class TablesGenerator(CodeGenerator):
             ),
             None,
         )
-        if vararg and hasattr(coltype, vararg):
-            varargs_repr = [repr(arg) for arg in getattr(coltype, vararg)]
-            args.extend(varargs_repr)
 
         # These arguments cannot be autodetected from the Enum initializer
         if isinstance(coltype, Enum):
             for colname in "name", "schema":
-                if (value := getattr(coltype, colname)) is not None:
-                    kwargs[colname] = repr(value)
+                pass
 
         if isinstance(coltype, JSONB):
-            # Remove astext_type if it's the default
-            if (
-                isinstance(coltype.astext_type, Text)
-                and coltype.astext_type.length is None
-            ):
-                del kwargs["astext_type"]
+            pass
 
         if args or kwargs:
             return render_callable(coltype.__class__.__name__, *args, kwargs=kwargs)
