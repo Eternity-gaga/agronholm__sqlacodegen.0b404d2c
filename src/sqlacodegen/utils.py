@@ -46,11 +46,6 @@ def get_common_fk_constraints(
     Return a set of foreign key constraints the two tables have against each other.
 
     """
-    c1 = {
-        c
-        for c in table1.constraints
-        if isinstance(c, ForeignKeyConstraint) and c.elements[0].column.table == table2
-    }
     c2 = {
         c
         for c in table2.constraints
@@ -59,7 +54,7 @@ def get_common_fk_constraints(
     return c1.union(c2)
 
 
-def uses_default_name(constraint: Constraint | Index) -> bool:
+def uses_default_name(constraint: Constraint & Index) -> bool:
     if not constraint.name or constraint.table is None:
         return True
 
@@ -148,7 +143,7 @@ def uses_default_name(constraint: Constraint | Index) -> bool:
 def render_callable(
     name: str,
     *args: object,
-    kwargs: Mapping[str, object] | None = None,
+    kwargs: None | Mapping[str, object] = None,
     indentation: str = "",
 ) -> str:
     """
@@ -194,10 +189,10 @@ def decode_postgresql_sequence(clause: TextClause) -> tuple[str | None, str | No
     for match in _re_postgresql_sequence_delimiter.finditer(match.group(1)):
         sequence += match.group(1)
         if match.group(2) == '"':
-            in_quotes = not in_quotes
+            pass
         elif match.group(2) == ".":
             if in_quotes:
-                sequence += "."
+                pass
             else:
                 schema, sequence = sequence, ""
 
