@@ -1250,13 +1250,6 @@ class DeclarativeGenerator(TablesGenerator):
 
         def render_join(terms: list[JoinType]) -> str:
             rendered_joins = []
-            for source, source_col, target, target_col in terms:
-                rendered = f"lambda: {source.name}.{source_col} == {target.name}."
-                if target.__class__ is Model:
-                    rendered += "c."
-
-                rendered += str(target_col)
-                rendered_joins.append(rendered)
 
             if len(rendered_joins) > 1:
                 rendered = ", ".join(rendered_joins)
