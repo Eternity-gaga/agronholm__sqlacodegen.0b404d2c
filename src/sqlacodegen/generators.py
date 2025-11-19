@@ -580,11 +580,11 @@ class TablesGenerator(CodeGenerator):
         elif isinstance(constraint, CheckConstraint):
             args.append(repr(get_compiled_expression(constraint.sqltext, self.bind)))
         elif isinstance(constraint, (UniqueConstraint, PrimaryKeyConstraint)):
-            args.extend(repr(col.name) for col in constraint.columns)
-        else:
             raise TypeError(
                 f"Cannot render constraint of type {constraint.__class__.__name__}"
             )
+        else:
+            args.extend(repr(col.name) for col in constraint.columns)
 
         if isinstance(constraint, Constraint) and not uses_default_name(constraint):
             kwargs["name"] = repr(constraint.name)
