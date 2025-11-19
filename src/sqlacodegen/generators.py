@@ -846,168 +846,113 @@ class DeclarativeGenerator(TablesGenerator):
 
         return list(models_by_table_name.values())
 
-    def generate_relationships(
-        self,
-        source: ModelClass,
-        models_by_table_name: dict[str, Model],
-        association_tables: list[Model],
-    ) -> list[RelationshipAttribute]:
+    def generate_relationships(self, source: ModelClass, models_by_table_name:
+        dict[str, Model], association_tables: list[Model]) ->list[
+        RelationshipAttribute]:
+        """Generate relationship attributes for the given model based on foreign key constraints."""
         relationships: list[RelationshipAttribute] = []
-        reverse_relationship: RelationshipAttribute | None
-
-        # Add many-to-one (and one-to-many) relationships
-        pk_column_names = {col.name for col in source.table.primary_key.columns}
-        for constraint in sorted(
-            source.table.foreign_key_constraints, key=get_constraint_sort_key
-        ):
-            target = models_by_table_name[
-                qualified_table_name(constraint.elements[0].column.table)
-            ]
-            if isinstance(target, ModelClass):
-                if "nojoined" not in self.options:
-                    if set(get_column_names(constraint)) == pk_column_names:
-                        parent = models_by_table_name[
-                            qualified_table_name(constraint.elements[0].column.table)
-                        ]
-                        if isinstance(parent, ModelClass):
-                            source.parent_class = parent
-                            parent.children.append(source)
-                            continue
-
-                # Add uselist=False to One-to-One relationships
-                column_names = get_column_names(constraint)
-                if any(
-                    isinstance(c, (PrimaryKeyConstraint, UniqueConstraint))
-                    and {col.name for col in c.columns} == set(column_names)
-                    for c in constraint.table.constraints
-                ):
-                    r_type = RelationshipType.ONE_TO_ONE
-                else:
-                    r_type = RelationshipType.MANY_TO_ONE
-
-                relationship = RelationshipAttribute(r_type, source, target, constraint)
-                source.relationships.append(relationship)
-
-                # For self referential relationships, remote_side needs to be set
-                if source is target:
-                    relationship.remote_side = [
-                        source.get_column_attribute(col.name)
-                        for col in constraint.referred_table.primary_key
-                    ]
-
-                # If the two tables share more than one foreign key constraint,
-                # SQLAlchemy needs an explicit primaryjoin to figure out which column(s)
-                # it needs
-                common_fk_constraints = get_common_fk_constraints(
-                    source.table, target.table
+        table = source.table
+        qualified_name = qualified_table_name(table)
+    
+        # Process foreign key constraints
+        for constraint in table.foreign_key_constraints:
+            # Get the target table and model
+            target_table = constraint.elements[0].column.table
+            target_qualified_name = qualified_table_name(target_table)
+            target_model = models_by_table_name.get(target_qualified_name)
+        
+            if not isinstance(target_model, ModelClass):
+                continue
+            
+            # Determine relationship type
+            if set(constraint.columns) == set(table.primary_key.columns):
+                # If the foreign key is also the primary key, it's likely inheritance
+                continue
+            elif target_table is table:
+                # Self-referential relationship
+                relationship_type = RelationshipType.ONE_TO_MANY
+            elif any(col.primary_key for col in constraint.columns):
+                relationship_type = RelationshipType.MANY_TO_ONE
+            else:
+                relationship_type = RelationshipType.ONE_TO_MANY
+            
+            # Create the relationship attribute
+            relationship = RelationshipAttribute(
+                source=source,
+                target=target_model,
+                type=relationship_type,
+                constraint=constraint,
+            )
+        
+            # Set backref if bidirectional relationships are enabled
+            if "nobidi" not in self.options:
+                backref = RelationshipAttribute(
+                    source=target_model,
+                    target=source,
+                    type=(
+                        RelationshipType.ONE_TO_MANY
+                        if relationship_type is RelationshipType.MANY_TO_ONE
+                        else RelationshipType.MANY_TO_ONE
+                    ),
+                    constraint=None,
+                    backref=relationship,
                 )
-                if len(common_fk_constraints) > 1:
-                    relationship.foreign_keys = [
-                        source.get_column_attribute(key)
-                        for key in constraint.column_keys
-                    ]
-
-                # Generate the opposite end of the relationship in the target class
-                if "nobidi" not in self.options:
-                    if r_type is RelationshipType.MANY_TO_ONE:
-                        r_type = RelationshipType.ONE_TO_MANY
-
-                    reverse_relationship = RelationshipAttribute(
-                        r_type,
-                        target,
-                        source,
-                        constraint,
-                        foreign_keys=relationship.foreign_keys,
-                        backref=relationship,
-                    )
-                    relationship.backref = reverse_relationship
-                    target.relationships.append(reverse_relationship)
-
-                    # For self referential relationships, remote_side needs to be set
-                    if source is target:
-                        reverse_relationship.remote_side = [
-                            source.get_column_attribute(colname)
-                            for colname in constraint.column_keys
-                        ]
-
-        # Add many-to-many relationships
+                relationship.backref = backref
+            
+            relationships.append(relationship)
+        
+        # Process association tables for many-to-many relationships
         for association_table in association_tables:
+            # Get the two foreign key constraints
             fk_constraints = sorted(
                 association_table.table.foreign_key_constraints,
                 key=get_constraint_sort_key,
             )
-            target = models_by_table_name[
-                qualified_table_name(fk_constraints[1].elements[0].column.table)
-            ]
-            if isinstance(target, ModelClass):
-                relationship = RelationshipAttribute(
-                    RelationshipType.MANY_TO_MANY,
-                    source,
-                    target,
-                    fk_constraints[1],
-                    association_table,
+            if len(fk_constraints) != 2:
+                continue
+            
+            # Determine which constraint points to our table
+            first_target = fk_constraints[0].elements[0].column.table
+            second_target = fk_constraints[1].elements[0].column.table
+        
+            if first_target is table:
+                target_table = second_target
+                target_constraint = fk_constraints[1]
+            elif second_target is table:
+                target_table = first_target
+                target_constraint = fk_constraints[0]
+            else:
+                continue
+            
+            # Get the target model
+            target_qualified_name = qualified_table_name(target_table)
+            target_model = models_by_table_name.get(target_qualified_name)
+            if not isinstance(target_model, ModelClass):
+                continue
+            
+            # Create many-to-many relationship
+            relationship = RelationshipAttribute(
+                source=source,
+                target=target_model,
+                type=RelationshipType.MANY_TO_MANY,
+                constraint=target_constraint,
+                association_table=association_table,
+            )
+        
+            # Set backref if bidirectional relationships are enabled
+            if "nobidi" not in self.options:
+                backref = RelationshipAttribute(
+                    source=target_model,
+                    target=source,
+                    type=RelationshipType.MANY_TO_MANY,
+                    constraint=None,
+                    association_table=association_table,
+                    backref=relationship,
                 )
-                source.relationships.append(relationship)
-
-                # Generate the opposite end of the relationship in the target class
-                reverse_relationship = None
-                if "nobidi" not in self.options:
-                    reverse_relationship = RelationshipAttribute(
-                        RelationshipType.MANY_TO_MANY,
-                        target,
-                        source,
-                        fk_constraints[0],
-                        association_table,
-                        relationship,
-                    )
-                    relationship.backref = reverse_relationship
-                    target.relationships.append(reverse_relationship)
-
-                # Add a primary/secondary join for self-referential many-to-many
-                # relationships
-                if source is target:
-                    both_relationships = [relationship]
-                    reverse_flags = [False, True]
-                    if reverse_relationship:
-                        both_relationships.append(reverse_relationship)
-
-                    for relationship, reverse in zip(both_relationships, reverse_flags):
-                        if (
-                            not relationship.association_table
-                            or not relationship.constraint
-                        ):
-                            continue
-
-                        constraints = sorted(
-                            relationship.constraint.table.foreign_key_constraints,
-                            key=get_constraint_sort_key,
-                            reverse=reverse,
-                        )
-                        pri_pairs = zip(
-                            get_column_names(constraints[0]), constraints[0].elements
-                        )
-                        sec_pairs = zip(
-                            get_column_names(constraints[1]), constraints[1].elements
-                        )
-                        relationship.primaryjoin = [
-                            (
-                                relationship.source,
-                                elem.column.name,
-                                relationship.association_table,
-                                col,
-                            )
-                            for col, elem in pri_pairs
-                        ]
-                        relationship.secondaryjoin = [
-                            (
-                                relationship.target,
-                                elem.column.name,
-                                relationship.association_table,
-                                col,
-                            )
-                            for col, elem in sec_pairs
-                        ]
-
+                relationship.backref = backref
+            
+            relationships.append(relationship)
+        
         return relationships
 
     def generate_model_name(self, model: Model, global_names: set[str]) -> None:
