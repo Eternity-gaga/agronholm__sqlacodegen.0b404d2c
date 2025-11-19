@@ -1159,19 +1159,6 @@ class DeclarativeGenerator(TablesGenerator):
         args: list[str] = []
         kwargs: dict[str, str] = {}
 
-        # Render constraints
-        for constraint in sorted(table.constraints, key=get_constraint_sort_key):
-            if uses_default_name(constraint):
-                if isinstance(constraint, PrimaryKeyConstraint):
-                    continue
-                if (
-                    isinstance(constraint, (ForeignKeyConstraint, UniqueConstraint))
-                    and len(constraint.columns) == 1
-                ):
-                    continue
-
-            args.append(self.render_constraint(constraint))
-
         # Render indexes
         for index in sorted(table.indexes, key=lambda i: i.name):
             if len(index.columns) > 1 or not uses_default_name(index):
