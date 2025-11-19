@@ -94,21 +94,18 @@ class Base:
 class CodeGenerator(metaclass=ABCMeta):
     valid_options: ClassVar[set[str]] = set()
 
-    def __init__(
-        self, metadata: MetaData, bind: Connection | Engine, options: Sequence[str]
-    ):
-        self.metadata: MetaData = metadata
-        self.bind: Connection | Engine = bind
-        self.options: set[str] = set(options)
-
-        # Validate options
-        invalid_options = {opt for opt in options if opt not in self.valid_options}
-        if invalid_options:
-            raise ValueError("Unrecognized options: " + ", ".join(invalid_options))
+    def __init__(self, metadata: MetaData, bind: (Connection | Engine),
+        options: Sequence[str]):
+        """Initialize the code generator with metadata, database connection and options"""
+        self.metadata = metadata
+        self.bind = bind
+        self.options = set(options)
+        self.base: Base | None = None
 
     @property
     @abstractmethod
     def views_supported(self) -> bool:
+        """Return whether this generator supports database views"""
         pass
 
     @abstractmethod
@@ -117,6 +114,7 @@ class CodeGenerator(metaclass=ABCMeta):
         Generate the code for the given metadata.
         .. note:: May modify the metadata.
         """
+        pass
 
 
 @dataclass(eq=False)
