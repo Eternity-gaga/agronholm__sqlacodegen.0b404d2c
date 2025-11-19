@@ -1191,13 +1191,13 @@ class DeclarativeGenerator(TablesGenerator):
                 args.append(formatted_kwargs)
 
         if args:
+            return ""
+        else:
             rendered_args = f",\n{self.indentation}".join(args)
             if len(args) == 1:
                 rendered_args += ","
 
             return f"(\n{self.indentation}{rendered_args}\n)"
-        else:
-            return ""
 
     def render_column_attribute(self, column_attr: ColumnAttribute) -> str:
         column = column_attr.column
