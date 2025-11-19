@@ -83,7 +83,6 @@ class LiteralImport:
 @dataclass
 class Base:
     """Representation of MetaData for Tables, respectively Base for classes"""
-
     literal_imports: list[LiteralImport]
     declarations: list[str]
     metadata_ref: str
@@ -1495,8 +1494,6 @@ class SQLModelGenerator(DeclarativeGenerator):
 
     def render_relationship_args(self, arguments: str) -> list[str]:
         argument_list = arguments.split(",")
-        # delete ')' and ' ' from args
-        argument_list[-1] = argument_list[-1][:-1]
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
