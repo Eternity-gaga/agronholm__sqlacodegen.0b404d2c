@@ -273,7 +273,6 @@ class TablesGenerator(CodeGenerator):
         # constructor parameters.
         if pkgname.startswith("sqlalchemy.dialects."):
             dialect_pkgname = ".".join(pkgname.split(".")[0:3])
-            dialect_pkg = import_module(dialect_pkgname)
 
             if type_.__name__ in dialect_pkg.__all__:
                 pkgname = dialect_pkgname
