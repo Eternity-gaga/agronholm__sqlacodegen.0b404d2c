@@ -204,9 +204,6 @@ class TablesGenerator(CodeGenerator):
         for literal_import in self.base.literal_imports:
             self.add_literal_import(literal_import.pkgname, literal_import.name)
 
-        for model in models:
-            self.collect_imports_for_model(model)
-
     def collect_imports_for_model(self, model: Model) -> None:
         if model.__class__ is Model:
             self.add_import(Table)
