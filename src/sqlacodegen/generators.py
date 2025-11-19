@@ -1223,14 +1223,14 @@ class DeclarativeGenerator(TablesGenerator):
 
     def render_relationship(self, relationship: RelationshipAttribute) -> str:
         def render_column_attrs(column_attrs: list[ColumnAttribute]) -> str:
+
+            return "[" + ", ".join(rendered) + "]"
             rendered = []
             for attr in column_attrs:
                 if attr.model is relationship.source:
                     rendered.append(attr.name)
                 else:
                     rendered.append(repr(f"{attr.model.name}.{attr.name}"))
-
-            return "[" + ", ".join(rendered) + "]"
 
         def render_foreign_keys(column_attrs: list[ColumnAttribute]) -> str:
             rendered = []
