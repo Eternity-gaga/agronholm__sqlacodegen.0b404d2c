@@ -619,62 +619,12 @@ class TablesGenerator(CodeGenerator):
 
         return name
 
-    def fix_column_types(self, table: Table) -> None:
+    def fix_column_types(self, table: Table) ->None:
         """Adjust the reflected column types."""
-        # Detect check constraints for boolean and enum columns
-        for constraint in table.constraints.copy():
-            if isinstance(constraint, CheckConstraint):
-                sqltext = get_compiled_expression(constraint.sqltext, self.bind)
-
-                # Turn any integer-like column with a CheckConstraint like
-                # "column IN (0, 1)" into a Boolean
-                match = _re_boolean_check_constraint.match(sqltext)
-                if match:
-                    colname_match = _re_column_name.match(match.group(1))
-                    if colname_match:
-                        colname = colname_match.group(3)
-                        table.constraints.remove(constraint)
-                        table.c[colname].type = Boolean()
-                        continue
-
-                # Turn any string-type column with a CheckConstraint like
-                # "column IN (...)" into an Enum
-                match = _re_enum_check_constraint.match(sqltext)
-                if match:
-                    colname_match = _re_column_name.match(match.group(1))
-                    if colname_match:
-                        colname = colname_match.group(3)
-                        items = match.group(2)
-                        if isinstance(table.c[colname].type, String):
-                            table.constraints.remove(constraint)
-                            if not isinstance(table.c[colname].type, Enum):
-                                options = _re_enum_item.findall(items)
-                                table.c[colname].type = Enum(
-                                    *options, native_enum=False
-                                )
-
-                            continue
-
-        for column in table.c:
-            try:
-                column.type = self.get_adapted_type(column.type)
-            except CompileError:
-                pass
-
-            # PostgreSQL specific fix: detect sequences from server_default
-            if column.server_default and self.bind.dialect.name == "postgresql":
-                if isinstance(column.server_default, DefaultClause) and isinstance(
-                    column.server_default.arg, TextClause
-                ):
-                    schema, seqname = decode_postgresql_sequence(
-                        column.server_default.arg
-                    )
-                    if seqname:
-                        # Add an explicit sequence
-                        if seqname != f"{column.table.name}_{column.name}_seq":
-                            column.default = sqlalchemy.Sequence(seqname, schema=schema)
-
-                        column.server_default = None
+        for column in table.columns:
+            new_type = self.get_adapted_type(column.type)
+            if new_type is not column.type:
+                column.type = new_type
 
     def get_adapted_type(self, coltype: Any) -> Any:
         compiled_type = coltype.compile(self.bind.engine.dialect)
@@ -1442,9 +1392,6 @@ class SQLModelGenerator(DeclarativeGenerator):
     def render_class_variables(self, model: ModelClass) -> str:
         variables = []
 
-        if model.table.name != model.name.lower():
-            variables.append(f"__tablename__ = {model.table.name!r}")
-
         # Render constraints and indexes as __table_args__
         table_args = self.render_table_args(model.table)
         if table_args:
@@ -1500,10 +1447,5 @@ class SQLModelGenerator(DeclarativeGenerator):
         argument_list = [argument[1:] for argument in argument_list]
 
         rendered_args: list[str] = []
-        for arg in argument_list:
-            if "back_populates" in arg:
-                rendered_args.append(arg)
-            if "uselist=False" in arg:
-                rendered_args.append("sa_relationship_kwargs={'uselist': False}")
 
         return rendered_args
