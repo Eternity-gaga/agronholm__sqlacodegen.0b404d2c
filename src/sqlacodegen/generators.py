@@ -339,8 +339,19 @@ class TablesGenerator(CodeGenerator):
 
         return models
 
-    def generate_model_name(self, model: Model, global_names: set[str]) -> None:
-        preferred_name = f"t_{model.table.name}"
+    def generate_model_name(self, model: Model, global_names: set[str]) ->None:
+        """Generate a valid Python class name for the model that doesn't conflict with global names."""
+        # Clean the table name and convert to PascalCase
+        preferred_name = _re_invalid_identifier.sub("_", model.table.name)
+        preferred_name = "".join(
+            part[:1].upper() + part[1:] for part in preferred_name.split("_")
+        )
+    
+        # Ensure the name doesn't conflict with keywords or reserved names
+        if iskeyword(preferred_name) or preferred_name == "metadata":
+            preferred_name += "_"
+    
+        # Find a unique name in the global namespace
         model.name = self.find_free_name(preferred_name, global_names)
 
     def render_module_variables(self, models: list[Model]) -> str:
